@@ -92,6 +92,7 @@ h1, h2, h3 { margin: 0; font-weight: 500; }
   font-size: 13px;
   letter-spacing: 0.04em;
   transition: opacity 0.12s;
+  white-space: nowrap;
 }
 .btn:hover, .btn:focus-visible { opacity: 0.7; outline: none; }
 #ui .btn.primary { background: var(--ink); border-color: var(--ink); color: var(--sheet); }
@@ -299,7 +300,7 @@ h1, h2, h3 { margin: 0; font-weight: 500; }
 .score .num small { font-family: var(--type); font-size: 16px; color: var(--ink-soft); }
 .score .band { font-family: var(--hand); font-weight: 700; font-size: 28px; color: var(--red); }
 .score .medal { font-size: 12px; color: var(--ink-soft); }
-.ledger { display: grid; grid-template-columns: 1fr auto; gap: 0; font-size: 13px; margin: 10px 0; }
+.ledger { display: grid; grid-template-columns: max-content 1fr; gap: 0; font-size: 13px; margin: 10px 0; }
 .ledger span, .ledger b { padding: 4px 0; border-bottom: 1px solid rgba(30, 27, 23, 0.12); }
 .ledger b { font-weight: 400; text-align: right; font-variant-numeric: tabular-nums; padding-left: 16px; }
 .ledger .tot { border-bottom: none; font-weight: 700; padding-top: 8px; }
@@ -317,3 +318,7 @@ h1, h2, h3 { margin: 0; font-weight: 500; }
   #screen-briefing .left { width: 50vw; }
   #screen-analysis .report { width: 22vw; }
 }
+
+/* Single-word labels arrive in capitals; set them as words. */
+#screen-analysis .report h2, #screen-analysis .report .lab, #screen-briefing .side .title { text-transform: lowercase; letter-spacing: 0.02em; }
+#screen-analysis .report h2::first-letter, #screen-analysis .report .lab::first-letter, #screen-briefing .side .title::first-letter { text-transform: uppercase; }
