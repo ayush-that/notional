@@ -2,7 +2,7 @@
 // weather working on rubber and netting, the farmer and the patrol. The simulation owns all of it; the UI
 // and the 3D view only read from here and send orders in.
 import * as THREE from 'three/webgpu';
-import { attribute, positionGeometry, positionWorld, vertexColor, hash, floor, time, sin, float, mix } from 'three/tsl';
+import { Fn, attribute, positionGeometry, positionWorld, vertexColor, hash, floor, time, sin, float } from 'three/tsl';
 import type { MissionDef, ToolId } from './missions';
 import type { Claim } from './missions';
 import { TOOLS, CLASS_OF, type VehicleClass } from './tools';
@@ -38,6 +38,8 @@ export interface Placed {
   active: boolean;
   /** Set when a patrol has found it. */
   found: boolean;
+  /** A warning that the net is working loose has been given. */
+  warned: boolean;
   squad: number;
   mesh: THREE.Object3D;
   state: THREE.Vector2;
@@ -141,7 +143,7 @@ function createPropMaterial(wind: any) {
   const tone = hash(floor(positionWorld.x.mul(5)).add(floor(positionWorld.y.mul(7)).mul(13)).add(floor(positionWorld.z.mul(5)).mul(29)));
   m.colorNode = vertexColor().rgb.mul(tone.mul(0.14).add(0.93));
   // Washing on the line stirs in the wind.
-  m.positionNode = (() => {
+  m.positionNode = Fn(() => {
     const q = p.toVar();
     const hang = float(2.1).sub(p.y).max(0).mul(part);
     q.x.addAssign(sin(time.mul(1.9).add(p.x.mul(2.3))).mul(0.16).mul(hang).mul(wind.uniforms.strength));
@@ -171,6 +173,10 @@ export class Night {
   farmerTalked = false;
   patrolExposed = false;
   patrolSuspicious = false;
+  /** Jobs the squads have finished tonight, by kind. */
+  tally: Record<string, number> = { inflate: 0, pump: 0, net: 0, redrape: 0 };
+  /** What the bulldozer did and when, one line per leg. */
+  dozerLog: string[] = [];
   /** Game minutes of the night so far. */
   minutes = 0;
   /** 1 at night, 0 by day: set by the app each frame from the sky. */
@@ -230,7 +236,7 @@ export class Night {
     this.crowd.clear();
 
     // The squads wait at the camp.
-    const squads = mission.id === 'crossroads' ? 4 : mission.id === 'ferdinand' || mission.id === 'railyard' ? 6 : mission.id === 'forest' ? 5 : 4;
+    const squads = mission.id === 'ferdinand' ? 8 : mission.id === 'railyard' || mission.id === 'forest' ? 6 : mission.id === 'crossroads' ? 4 : 5;
     const camp = mission.layout.camp;
     for (let i = 0; i < squads; i++) {
       const men: Man[] = [];
@@ -298,7 +304,7 @@ export class Night {
     if (Math.abs(x) > 160 || Math.abs(z) > 160) return { ok: false, reason: 'Outside the area of operations' };
     if (L.isWater(x, z)) return { ok: false, reason: 'In the water' };
     if (L.wetAt(x, z) > 0.5) return { ok: false, reason: 'Too wet' };
-    if (L.slopeAt(x, z) > 0.09) return { ok: false, reason: 'Too steep' };
+    if (L.slopeAt(x, z) > 0.06) return { ok: false, reason: 'Too steep' };
     for (const b of L.buildings) {
       if (sdRect(x, z, b.x, b.z, b.w + r * 1.6, b.d + r * 1.6, b.rot) < 0) return { ok: false, reason: 'Inside a building' };
     }
@@ -341,7 +347,7 @@ export class Night {
       id: this.nextId++, type, kind: def.kind === 'action' ? 'prop' : def.kind, x, z, y, rot, radius: def.radius,
       status: def.kind === 'decoy' ? 'ordered' : 'up', inflate: def.kind === 'decoy' ? 0.04 : 1, pressure: 1,
       leak: 0.75 + this.rng.next() * 0.65,
-      netRequested: false, netted: false, netLoose: 0, netOff: false, active: true, found: false, squad: -1,
+      netRequested: false, netted: false, netLoose: 0, netOff: false, active: true, found: false, warned: false, squad: -1,
       mesh: null as any, state: new THREE.Vector2(def.kind === 'decoy' ? 0.04 : 1, 0), net: null, netState: new THREE.Vector3(),
       poles: null, fire: null, fireState: new THREE.Vector4(1, this.windDir[0], this.windDir[1], this.rng.next()),
     };
@@ -407,7 +413,7 @@ export class Night {
     const p = this.byId(id);
     if (!p || p.kind !== 'decoy' || p.status !== 'up' || p.found) return false;
     if (this.jobs.some((j) => j.kind === 'pump' && j.target === p) || this.squads.some((s) => s.job?.target === p && s.job.kind === 'pump')) return false;
-    this.jobs.push({ kind: 'pump', target: p, priority: true, minutes: 2.5, progress: 0 });
+    this.jobs.push({ kind: 'pump', target: p, priority: true, minutes: 1.5, progress: 0 });
     return true;
   }
 
@@ -416,7 +422,7 @@ export class Night {
     if (!p || p.kind !== 'decoy' || p.status !== 'up' || p.netted) return false;
     if (this.left('net') <= 0) { this.say('No nets left.', 'warn'); return false; }
     if (this.jobs.some((j) => (j.kind === 'net' || j.kind === 'redrape') && j.target === p)) return false;
-    this.jobs.push({ kind: 'net', target: p, priority: true, minutes: 3.5, progress: 0 });
+    this.jobs.push({ kind: 'net', target: p, priority: true, minutes: 2.5, progress: 0 });
     return true;
   }
 
@@ -424,18 +430,33 @@ export class Night {
     const p = this.byId(id);
     if (!p || !p.netOff) return false;
     if (this.jobs.some((j) => j.kind === 'redrape' && j.target === p)) return false;
-    this.jobs.push({ kind: 'redrape', target: p, priority: true, minutes: 3, progress: 0 });
+    this.jobs.push({ kind: 'redrape', target: p, priority: true, minutes: 2, progress: 0 });
     return true;
   }
 
   orderTracks(id: number): boolean {
     const p = this.byId(id);
     if (!p || !TOOLS[p.type].needsTracks) return false;
-    const L = this.world.layout;
-    if (L.isHard(p.x, p.z)) { this.say('It stands on the road. It needs no tracks.', 'note'); return false; }
-    if (this.dozer.target === p || this.dozer.queue.includes(p)) return false;
+    if (this.byRoad(p.x, p.z)) { this.say('It stands by the road. It needs no tracks.', 'note'); return false; }
+    if (this.dozer.target === p || this.dozer.queue.includes(p) || this.hasTracks(p)) return false;
     this.dozer.queue.push(p);
     return true;
+  }
+
+  /** True if a vehicle here would be taken to have driven in by road: on made-up ground or on the verge beside it. */
+  byRoad(x: number, z: number): boolean {
+    const L = this.world.layout;
+    if (L.isHard(x, z)) return true;
+    const near = L.distanceToRoad(x, z);
+    return !!near.road && near.d - near.road.half < 5;
+  }
+
+  /** Does a trail already pass close by this vehicle? */
+  hasTracks(p: Placed): boolean {
+    const reach = 4;
+    for (const t of this.trails) for (const pt of t.points) if (Math.hypot(pt[0] - p.x, pt[1] - p.z) < reach) return true;
+    const d = this.dozer;
+    return !!d.trail && d.trail.points.some((pt) => Math.hypot(pt[0] - p.x, pt[1] - p.z) < reach);
   }
 
   /** Sends the bulldozer to every vehicle that is standing in the open without tracks. */
@@ -443,8 +464,8 @@ export class Night {
     let n = 0;
     const L = this.world.layout;
     for (const p of this.placed) {
-      if (!TOOLS[p.type].needsTracks || L.isHard(p.x, p.z)) continue;
-      if (this.dozer.target === p || this.dozer.queue.includes(p)) continue;
+      if (!TOOLS[p.type].needsTracks || this.byRoad(p.x, p.z)) continue;
+      if (this.dozer.target === p || this.dozer.queue.includes(p) || this.hasTracks(p)) continue;
       this.dozer.queue.push(p);
       n++;
     }
@@ -571,7 +592,7 @@ export class Night {
     if (this.gustClock <= 0) {
       if (this.gustLeft > 0) {
         this.gustLeft = 0;
-        this.gustClock = (9 + this.rng.next() * 26) / (0.4 + w.wind);
+        this.gustClock = (40 + this.rng.next() * 80) / (0.4 + w.wind);
       } else {
         this.gustLeft = 5 + this.rng.next() * 9;
         this.gustPeak = 0.45 + this.rng.next() * 0.55;
@@ -592,14 +613,18 @@ export class Night {
     for (const p of this.placed) {
       if (p.kind !== 'decoy') continue;
       if (p.status === 'up' && !p.found) {
-        p.pressure = Math.max(0.12, p.pressure - minutes * (0.022 + 0.085 * cooling) * hazard.cooling * p.leak / 60);
+        p.pressure = Math.max(0.12, p.pressure - minutes * (0.012 + 0.04 * cooling) * hazard.cooling * p.leak / 60);
       }
       if (p.netted && !p.netOff) {
-        p.netLoose += (minutes / 60) * hazard.wind * 0.3 * (0.55 + 1.7 * this.gust);
+        // A steady pull, and a hard one in a squall. In a calm night a pegged net holds; in a gale it will not.
+        p.netLoose += (minutes / 60) * hazard.wind * 0.1 * (0.4 + 1.6 * this.gust * this.gust);
         if (p.netLoose >= 1) {
           p.netLoose = 1;
           p.netOff = true;
           this.say(`The wind has taken the net off a ${TOOLS[p.type].short.toLowerCase()}.`, 'warn');
+        } else if (p.netLoose >= 0.6 && !p.warned) {
+          p.warned = true;
+          this.say(`A net over a ${TOOLS[p.type].short.toLowerCase()} is working loose. Peg it down.`, 'warn');
         }
       }
     }
@@ -636,6 +661,54 @@ export class Night {
     return best;
   }
 
+  /** The decoy that most needs pumping and has no squad on it, as a job, or null. */
+  private worstPump(): Job | null {
+    let worst: Placed | null = null;
+    for (const p of this.placed) {
+      if (p.kind !== 'decoy' || p.status !== 'up' || p.found || p.squad >= 0 || p.pressure > 0.8) continue;
+      if (!worst || p.pressure < worst.pressure) worst = p;
+    }
+    return worst ? { kind: 'pump', target: worst, priority: false, minutes: 1.5, progress: 0 } : null;
+  }
+
+  /** Gives the squad a job and sends it there from where it stands. False if there is no way to get there. */
+  private startJob(sq: Squad, job: Job): boolean {
+    const t = job.target;
+    const path = this.nav.findPath(sq.x, sq.z, t.x, t.z);
+    if (!path) return false;
+    sq.job = job;
+    t.squad = sq.id;
+    sq.state = 'toJob';
+    sq.path = path;
+    sq.pathIndex = 0;
+    if (job.kind === 'inflate') {
+      if (!sq.bundle) {
+        sq.bundle = new THREE.Mesh(bundleGeometry(TOOLS[t.type].length), this.geo.propMat);
+        sq.bundle.castShadow = true;
+        this.group.add(sq.bundle);
+      }
+      sq.bundle.visible = true;
+    }
+    if (job.kind === 'net') this.inventory.net = Math.max(0, (this.inventory.net ?? 0) - 1);
+    return true;
+  }
+
+  /** After a job: take the next one from here if there is one, otherwise walk back to camp. */
+  private afterJob(sq: Squad) {
+    this.release(sq, 'toCamp');
+    for (let tries = 0; tries < 4; tries++) {
+      const job = this.takeJob(sq);
+      if (job) {
+        if (this.startJob(sq, job)) return;
+        this.jobs.push(job);
+        continue;
+      }
+      const pump = this.worstPump();
+      if (!pump || !this.startJob(sq, pump)) return;
+      return;
+    }
+  }
+
   private updateSquads(dt: number, minutes: number) {
     for (const sq of this.squads) {
       sq.think -= dt;
@@ -643,41 +716,17 @@ export class Night {
         sq.think = 0.6 + this.rng.next() * 0.5;
         // Men waiting at the camp sit down.
         for (const m of sq.men) if (m.tpose === 'idle') m.tpose = 'sit';
-        let job = this.takeJob(sq);
-        if (!job) {
-          // Nothing ordered: go and pump whatever is going soft, worst first.
-          let worst: Placed | null = null;
-          for (const p of this.placed) {
-            if (p.kind !== 'decoy' || p.status !== 'up' || p.found || p.squad >= 0 || p.pressure > 0.76) continue;
-            if (!worst || p.pressure < worst.pressure) worst = p;
-          }
-          if (worst) {
-            this.jobs.push({ kind: 'pump', target: worst, priority: false, minutes: 2.5, progress: 0 });
-            job = this.takeJob(sq);
-          }
-        }
+        const job = this.takeJob(sq);
         if (job) {
-          sq.job = job;
-          job.target.squad = sq.id;
-          sq.state = 'toJob';
-          const t = job.target;
-          const path = this.nav.findPath(sq.x, sq.z, t.x, t.z);
-          if (!path) { this.release(sq, 'camp'); continue; }
-          sq.path = path;
-          sq.pathIndex = 0;
-          if (job.kind === 'inflate') {
-            if (!sq.bundle) {
-              sq.bundle = new THREE.Mesh(bundleGeometry(TOOLS[t.type].length), this.geo.propMat);
-              sq.bundle.castShadow = true;
-              this.group.add(sq.bundle);
-            }
-            sq.bundle.visible = true;
-          }
-          if (job.kind === 'net' || job.kind === 'redrape') this.inventory.net = Math.max(0, (this.inventory.net ?? 0) - (job.kind === 'net' ? 1 : 0));
+          if (!this.startJob(sq, job)) this.jobs.push(job);
+        } else {
+          // Nothing ordered: go and pump whatever is going soft, worst first.
+          const pump = this.worstPump();
+          if (pump) this.startJob(sq, pump);
         }
       }
       if (sq.state === 'toJob' || sq.state === 'toCamp') {
-        const arrived = this.walkAlong(sq, dt, 1.75);
+        const arrived = this.walkAlong(sq, dt, sq.state === 'toJob' ? 2.8 : 1.75);
         if (sq.bundle && sq.bundle.visible) {
           sq.bundle.position.set(sq.x, this.world.heightAt(sq.x, sq.z) + 1.5, sq.z);
           sq.bundle.rotation.y = sq.yaw;
@@ -710,18 +759,20 @@ export class Night {
             t.inflate = 1; t.status = 'up'; t.pressure = 1;
             this.events.onHiss?.(null);
             this.say(`${TOOLS[t.type].short} up.`, 'good');
-            this.release(sq, 'toCamp');
+            this.tally.inflate++;
+            this.afterJob(sq);
           }
         } else if (job.kind === 'pump') {
           t.pressure = Math.min(1, t.pressure + minutes / job.minutes);
-          if (job.progress >= job.minutes || t.pressure >= 1) this.release(sq, 'toCamp');
+          if (job.progress >= job.minutes || t.pressure >= 1) { this.tally.pump++; this.afterJob(sq); }
         } else {
           // Net or re-drape.
           if (job.kind === 'redrape') t.netLoose = Math.max(0, 1 - job.progress / job.minutes);
           if (job.progress >= job.minutes) {
             if (job.kind === 'net') this.drapeNet(t);
             else { t.netOff = false; t.netLoose = 0; }
-            this.release(sq, 'toCamp');
+            this.tally[job.kind]++;
+            this.afterJob(sq);
           }
         }
       }
@@ -802,7 +853,7 @@ export class Night {
     const dx = m.tx - m.x, dz = m.tz - m.z;
     const d = Math.hypot(dx, dz);
     if (d > 0.12) {
-      const speed = m.tpose === 'carry' ? 1.9 : 2.3;
+      const speed = m.tpose === 'carry' ? 3.0 : m.tpose === 'walk' ? 2.9 : 2.3;
       const step = Math.min(d, speed * dt);
       m.x += (dx / d) * step; m.z += (dz / d) * step;
       m.yaw = Math.atan2(dx, dz);
@@ -834,6 +885,7 @@ export class Night {
     const L = this.world.layout;
     if (d.state === 'idle' && d.queue.length) {
       d.target = d.queue.shift()!;
+      this.logDozer(`job #${d.target.id} (${d.queue.length} waiting)`);
       d.state = 'auto';
       d.goHome = false;
       d.leg = 'road';
@@ -853,25 +905,32 @@ export class Night {
           d.goHome = false;
           d.route = [];
         } else if (d.leg === 'road') {
+          this.logDozer(`out to #${d.target.id}`);
           d.leg = 'out';
-          const t = d.target;
-          const stop = t.radius * 0.72;
           // The last leg uses the foot-soldiers' grid: the machine squeezes through to the vehicle.
-      const path = this.nav.findPath(d.x, d.z, t.x, t.z) ?? [[t.x, t.z]];
-          // Stop short of the vehicle: the last stretch is trimmed back by `stop`.
-          const last = path[path.length - 1];
-          const px = path.length > 1 ? path[path.length - 2] : [d.x, d.z];
-          const len = Math.hypot(last[0] - px[0], last[1] - px[1]) || 1;
-          const k = Math.max(0, 1 - stop / len);
-          path[path.length - 1] = [px[0] + (last[0] - px[0]) * k, px[1] + (last[1] - px[1]) * k];
+          const path = this.pathTo(d.target);
           d.route = path;
           d.routeIndex = 0;
-          d.outPath = path.slice();
+          d.outPath = [[d.x, d.z], ...path];
         } else if (d.leg === 'out') {
-          d.leg = 'back';
-          d.route = (d.outPath ?? []).slice().reverse();
-          d.routeIndex = 0;
+          // Another vehicle close by in the same field? Cut on to it before going back to the road.
+          const near = this.nearbyTarget(d);
+          if (near) {
+            this.logDozer(`on to #${near.id}`);
+            d.queue.splice(d.queue.indexOf(near), 1);
+            d.target = near;
+            const path = this.pathTo(near);
+            d.route = path;
+            d.routeIndex = 0;
+            d.outPath = [...(d.outPath ?? []), ...path];
+          } else {
+            this.logDozer('back to the road');
+            d.leg = 'back';
+            d.route = (d.outPath ?? []).slice().reverse();
+            d.routeIndex = 0;
+          }
         } else {
+          this.logDozer('done');
           d.target = null;
           d.state = 'idle';
           d.route = [];
@@ -912,6 +971,34 @@ export class Night {
     d.driver.pose = 'sit';
   }
 
+  /** The way from where the machine stands to a vehicle, stopping a little short of it. */
+  private pathTo(t: Placed): Vec2[] {
+    const path = this.nav.findPath(this.dozer.x, this.dozer.z, t.x, t.z) ?? [[t.x, t.z]];
+    const last = path[path.length - 1];
+    const px = path.length > 1 ? path[path.length - 2] : [this.dozer.x, this.dozer.z];
+    const len = Math.hypot(last[0] - px[0], last[1] - px[1]) || 1;
+    const k = Math.max(0, 1 - (t.radius * 0.72) / len);
+    path[path.length - 1] = [px[0] + (last[0] - px[0]) * k, px[1] + (last[1] - px[1]) * k];
+    return path;
+  }
+
+  /** The nearest vehicle still waiting for tracks that is close enough to reach without going back to the road. */
+  private nearbyTarget(d: Dozer): Placed | null {
+    let best: Placed | null = null, bestD = 48;
+    for (const p of d.queue) {
+      if (!TOOLS[p.type].needsTracks || this.byRoad(p.x, p.z)) continue;
+      const dist = Math.hypot(p.x - d.x, p.z - d.z);
+      if (dist < bestD) { bestD = dist; best = p; }
+    }
+    return best;
+  }
+
+  private logDozer(text: string) {
+    const m = this.clock.minutes;
+    this.dozerLog.push(`${String(Math.floor((m % 1440) / 60)).padStart(2, '0')}:${String(Math.floor(m % 60)).padStart(2, '0')} ${text} @${Math.round(this.dozer.x)},${Math.round(this.dozer.z)}`);
+    if (this.dozerLog.length > 600) this.dozerLog.shift();
+  }
+
   private endTrail() {
     const d = this.dozer;
     if (!d.trail) return;
@@ -926,7 +1013,7 @@ export class Night {
     const [tx, tz] = d.route[d.routeIndex];
     const dx = tx - d.x, dz = tz - d.z;
     const dist = Math.hypot(dx, dz);
-    const speed = d.leg === 'road' ? 5.2 : 3.6;
+    const speed = d.leg === 'road' ? 7.5 : 5.5;
     if (dist < 0.5) {
       d.x = tx; d.z = tz; d.routeIndex++;
       return d.routeIndex >= d.route.length;
@@ -1160,7 +1247,7 @@ export class Night {
       vehicles.push({
         id: p.id, type: p.type, cls: CLASS_OF[p.type] ?? 'none', x: p.x, z: p.z, rot: p.rot, height, length: def.length, width: def.width,
         inflate: p.status === 'up' ? 1 : p.inflate, pressure: p.status === 'up' ? p.pressure : 1, netted: p.netted && !p.netOff, netOff: p.netOff,
-        needsTracks: def.needsTracks && p.status !== 'ordered', onHard: L.isHard(p.x, p.z), inWater: L.isWater(p.x, p.z), slope: L.slopeAt(p.x, p.z),
+        needsTracks: def.needsTracks && p.status !== 'ordered', onHard: this.byRoad(p.x, p.z), inWater: L.isWater(p.x, p.z), slope: L.slopeAt(p.x, p.z),
         underTree, inBuilding, onStrip: L.fieldAt(p.x, p.z) === 3,
       });
       if (p.netted) nets.push({ id: p.id, x: p.x, z: p.z, holds: !p.netOff });

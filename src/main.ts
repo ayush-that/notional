@@ -3,6 +3,7 @@
 import { Game, type Phase } from './game';
 import { MISSIONS, type ToolId } from './sim/missions';
 import { TOOLS } from './sim/tools';
+import { solveFollowUp } from './sim/solver';
 
 const game = new Game();
 const params = new URLSearchParams(location.search);
@@ -69,7 +70,7 @@ const hook = {
     game.beginNight();
     const staged = game.solve(quality);
     game.fastForward(120);
-    game.night.orderTracksAll();
+    const followUp = solveFollowUp(game.night, quality);
     game.fastForward(game.mission.dawn - game.clock.minutes);
     game.endNight();
     game.skipDawn();
@@ -79,7 +80,7 @@ const hook = {
     game.enterOutcome();
     await wait(400);
     game.enterDebrief();
-    return { staged, summary, score: game.score };
+    return { staged, followUp, summary, score: game.score };
   },
 
   state() {

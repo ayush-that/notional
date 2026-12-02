@@ -64,7 +64,7 @@ export const MISSIONS: MissionDef[] = [
     place: { name: 'Saint-Lô sector, Normandy', lat: 49.12, lon: -1.09 },
     start: H(22, 30),
     dawn: H(31, 38),
-    pace: 0.55,
+    pace: 0.5,
     layout: {
       seed: 11,
       relief: 4.5,
@@ -130,7 +130,7 @@ export const MISSIONS: MissionDef[] = [
     place: { name: 'Vire valley, Normandy', lat: 48.97, lon: -1.07 },
     start: H(22, 45),
     dawn: H(31, 32),
-    pace: 0.6,
+    pace: 0.45,
     layout: {
       seed: 23,
       relief: 5,
@@ -199,7 +199,7 @@ export const MISSIONS: MissionDef[] = [
     place: { name: 'Morbihan, Brittany', lat: 47.73, lon: -2.59 },
     start: H(22, 30),
     dawn: H(31, 20),
-    pace: 0.62,
+    pace: 0.42,
     layout: {
       seed: 37,
       relief: 2.6,
@@ -239,7 +239,7 @@ export const MISSIONS: MissionDef[] = [
       where: 'the town square',
       battalions: 1, mechCompanies: 1, truckCompanies: 2, batteries: 0, flights: 0,
     },
-    inventory: { sherman: 12, truck: 18, halftrack: 8, soundtruck: 2, net: 6, campfire: 10, latrine: 4, laundry: 4, fuel: 5, dozer: 1 },
+    inventory: { sherman: 12, truck: 18, halftrack: 8, soundtruck: 2, net: 6, campfire: 14, latrine: 7, laundry: 3, fuel: 6, dozer: 1 },
     tools: ['sherman', 'halftrack', 'truck', 'soundtruck', 'net', 'campfire', 'latrine', 'laundry', 'fuel'],
     unlocks: ['howitzer', 'cub'],
     hazards: {
@@ -278,7 +278,7 @@ export const MISSIONS: MissionDef[] = [
     place: { name: 'Mortain, Normandy', lat: 48.65, lon: -0.94 },
     start: H(22, 15),
     dawn: H(31, 12),
-    pace: 0.68,
+    pace: 0.4,
     layout: {
       seed: 41,
       relief: 6,
@@ -346,7 +346,7 @@ export const MISSIONS: MissionDef[] = [
     place: { name: 'Avranches, Normandy', lat: 48.68, lon: -1.36 },
     start: H(22, 0),
     dawn: H(31, 0),
-    pace: 0.72,
+    pace: 0.38,
     layout: {
       seed: 53,
       relief: 2.2,
@@ -361,7 +361,9 @@ export const MISSIONS: MissionDef[] = [
         { name: 'Rue de la Gare', pts: [[58, 40], [0, 46], [-90, 50], [-240, 44]], width: 5, kind: 'street' },
         { name: 'Chemin des Champs', pts: [[62, -30], [120, -70], [240, -90]], width: 3.6, kind: 'lane' },
       ],
-      yards: [{ x: -45, z: -14, w: 176, d: 42, rot: 0, kind: 'yard' }],
+      // The gravel yard round the sidings, and the station forecourt the unit camps on.
+      yards: [{ x: -45, z: -14, w: 176, d: 42, rot: 0, kind: 'yard' }, { x: 22, z: 30, w: 28, d: 20, rot: 0, kind: 'yard' }],
+
       fields: { spacing: 108 },
       buildings: [
         { type: 'longhouse', x: 22, z: 17, rot: 0 },
@@ -382,9 +384,9 @@ export const MISSIONS: MissionDef[] = [
     claim: {
       headline: 'A railhead is unloading two tank battalions with a supply column',
       where: 'the rail yard',
-      battalions: 2, mechCompanies: 1, truckCompanies: 2, batteries: 1, flights: 0,
+      battalions: 2, mechCompanies: 1, truckCompanies: 1, batteries: 1, flights: 0,
     },
-    inventory: { sherman: 22, truck: 17, halftrack: 8, howitzer: 5, net: 12, soundtruck: 2, campfire: 14, latrine: 6, laundry: 4, fuel: 8, dozer: 1 },
+    inventory: { sherman: 22, truck: 17, halftrack: 8, howitzer: 5, net: 12, soundtruck: 2, campfire: 18, latrine: 8, laundry: 4, fuel: 8, dozer: 1 },
     tools: ['sherman', 'halftrack', 'truck', 'howitzer', 'cub', 'soundtruck', 'net', 'campfire', 'latrine', 'laundry', 'fuel'],
     unlocks: [],
     hazards: {
@@ -423,7 +425,7 @@ export const MISSIONS: MissionDef[] = [
     place: { name: 'Côtes-d\'Armor, Brittany', lat: 48.45, lon: -2.05 },
     start: H(21, 45),
     dawn: H(30, 52),
-    pace: 0.8,
+    pace: 0.36,
     layout: {
       seed: 67,
       relief: 4,
@@ -453,9 +455,9 @@ export const MISSIONS: MissionDef[] = [
     claim: {
       headline: 'An armoured division is concentrated on the road to Saint-Malo',
       where: 'the crossroads',
-      battalions: 2, mechCompanies: 1, truckCompanies: 2, batteries: 2, flights: 1,
+      battalions: 2, mechCompanies: 1, truckCompanies: 1, batteries: 2, flights: 1,
     },
-    inventory: { sherman: 24, truck: 18, halftrack: 8, howitzer: 10, cub: 3, net: 20, soundtruck: 3, campfire: 18, latrine: 8, laundry: 5, fuel: 9, dozer: 1 },
+    inventory: { sherman: 24, truck: 18, halftrack: 8, howitzer: 10, cub: 3, net: 20, soundtruck: 3, campfire: 21, latrine: 9, laundry: 5, fuel: 10, dozer: 1 },
     tools: ['sherman', 'halftrack', 'truck', 'howitzer', 'cub', 'soundtruck', 'net', 'campfire', 'latrine', 'laundry', 'fuel'],
     unlocks: [],
     hazards: {

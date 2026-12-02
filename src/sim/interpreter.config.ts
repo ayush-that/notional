@@ -54,7 +54,7 @@ export const INTERPRETER = {
     // The bulldozer that cut the tracks, left where the camera can see it.
     exposedDozer: { weight: 0.16 },
     // Tracks that begin or end in open field, at no road and no vehicle.
-    tracksNowhere: { weight: 0.14, roadRadius: 6, vehicleRadius: 9, minLength: 7 },
+    tracksNowhere: { weight: 0.14, roadRadius: 9, vehicleRadius: 9, minLength: 7 },
   },
   // Tells on many vehicles at once cost less than the sum of their parts: confidence is multiplied by
   // (1 - weight x severity) for each, so the tenth sagging tank hurts less than the first.
@@ -66,8 +66,8 @@ export const INTERPRETER = {
   // Parked in a parade-ground pattern: nearest-neighbour distances too alike.
   regularity: { weight: 0.12, minVehicles: 6, tolerance: 0.12 },
   // A vehicle in deep shade, or under a tree, is counted but not trusted.
-  shadePenalty: 0.025,
-  netPenalty: 0.02, // a netted vehicle's type is guessed from its outline
+  shadePenalty: 0.012,
+  netPenalty: 0.012, // a netted vehicle's type is guessed from its outline
   hiddenPenalty: 0.04, // a claimed vehicle the camera cannot see at all
 
   // ---------------------------------------------------------------------------------------------- other sources

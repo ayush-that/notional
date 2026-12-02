@@ -16,7 +16,7 @@ import { MissionClock } from './sim/clock';
 import { Night, type Placed } from './sim/night';
 import { TOOLS } from './sim/tools';
 import { INTERPRETER } from './sim/interpreter.config';
-import { NavGrid } from './sim/nav';
+import { solveMission } from './sim/solver';
 import { Input } from './core/input';
 import { Player } from './player';
 import { Crowd } from './entities/soldiers';
@@ -604,12 +604,12 @@ export class Game {
     else if (inter.kind === 'dozer') ui.setPrompt('<kbd>F</kbd> Climb on the bulldozer');
     else if (inter.kind === 'sound' && inter.target) ui.setPrompt(`<kbd>E</kbd> ${inter.target.active ? 'Silence' : 'Start'} the sound truck`);
     else if (onFoot && !input.locked) ui.setPrompt('<kbd>Click</kbd> to look around &nbsp; <kbd>Tab</kbd> plan from above');
-    else if (this.aimed && TOOLS[this.aimed.type].needsTracks && !L.isHard(this.aimed.x, this.aimed.z) && this.aimed.status !== 'ordered') ui.setPrompt(`<kbd>B</kbd> Cut tracks to this ${TOOLS[this.aimed.type].short.toLowerCase()}`);
+    else if (this.aimed && TOOLS[this.aimed.type].needsTracks && !night.byRoad(this.aimed.x, this.aimed.z) && !night.hasTracks(this.aimed)) ui.setPrompt(`<kbd>B</kbd> Cut tracks to this ${TOOLS[this.aimed.type].short.toLowerCase()}`);
     else ui.setPrompt(null);
     const sel = onFoot ? null : this.selected;
     if (sel) {
       const def = TOOLS[sel.type];
-      const hasTracks = !def.needsTracks || L.isHard(sel.x, sel.z) || night.trails.some((t) => t.points.some((pt) => Math.hypot(pt[0] - sel.x, pt[1] - sel.z) < INTERPRETER.tells.noTracks.radius));
+      const hasTracks = !def.needsTracks || night.byRoad(sel.x, sel.z) || night.hasTracks(sel);
       ui.setCard(sel, { pressure: sel.pressure, hasTracks, onHard: L.isHard(sel.x, sel.z), netsLeft: night.left('net'), busy: '' });
     } else ui.setCard(null, { pressure: 1, hasTracks: true, onHard: true, netsLeft: 0, busy: '' });
   }
@@ -814,95 +814,9 @@ export class Game {
     }
   }
 
-  /**
-   * Stages a competent solution for the mission's claim: the vehicles spread about the objective, the
-   * bivouac a force of that size leaves, tracks cut to everything that stands in the open. For testing the
-   * whole game end to end; a person would do better and with more care.
-   */
-  solve(quality: 'good' | 'sloppy' = 'good'): { placed: number; missing: string[] } {
-    const { night, mission } = this;
-    const L = this.world.layout;
-    const rng = new Rng(mission.layout.seed * 13 + 1);
-    const missing: string[] = [];
-    const zone = mission.layout.zones[0];
-    const route = mission.hazards.patrol?.route ?? [];
-    const distToRoute = (x: number, z: number) => {
-      let best = Infinity;
-      for (let i = 1; i < route.length; i++) {
-        const ax = route[i - 1][0], az = route[i - 1][1], bx = route[i][0], bz = route[i][1];
-        const dx = bx - ax, dz = bz - az;
-        const t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1), 0, 1);
-        best = Math.min(best, Math.hypot(x - ax - dx * t, z - az - dz * t));
-      }
-      return best;
-    };
-    const want: ToolId[] = [];
-    const c = mission.claim;
-    for (let i = 0; i < c.battalions * INTERPRETER.unit.battalions; i++) want.push('sherman');
-    for (let i = 0; i < c.mechCompanies * INTERPRETER.unit.mechCompanies; i++) want.push('halftrack');
-    for (let i = 0; i < c.truckCompanies * INTERPRETER.unit.truckCompanies; i++) want.push('truck');
-    for (let i = 0; i < c.batteries * INTERPRETER.unit.batteries; i++) want.push('howitzer');
-    for (let i = 0; i < c.flights * INTERPRETER.unit.flights; i++) want.push('cub');
-    // A little more than the claim, as a commander would.
-    const extra = quality === 'good' ? 2 : 0;
-    for (let i = 0; i < extra; i++) want.push('sherman');
-    const placed: Placed[] = [];
-    const spread = quality === 'good' ? 13 : 8;
-    const placeNear = (type: ToolId, cx: number, cz: number, r: number, tries = 220): Placed | null => {
-      for (let i = 0; i < tries; i++) {
-        const a = rng.next() * Math.PI * 2, d = Math.sqrt(rng.next()) * r;
-        const x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d;
-        const rot = rng.next() * Math.PI * 2;
-        if (!night.canPlace(type, x, z, rot).ok) continue;
-        if (distToRoute(x, z) < 11) continue;
-        if (placed.some((p) => Math.hypot(p.x - x, p.z - z) < spread)) continue;
-        const p = night.place(type, x, z, rot);
-        if (p) { placed.push(p); return p; }
-      }
-      return null;
-    };
-    // Trucks first: howitzers go beside them.
-    for (const type of ['truck', 'sherman', 'halftrack', 'howitzer', 'cub'] as ToolId[]) {
-      for (const t of want.filter((w) => w === type)) {
-        if (night.left(type) <= 0) { missing.push(type); continue; }
-        let spot: { x: number; z: number } | null = null;
-        if (type === 'cub') {
-          const strip = mission.layout.yards?.find((y) => y.kind === 'strip');
-          if (strip) spot = { x: strip.x + (rng.next() - 0.5) * (strip.w - 24), z: strip.z + (rng.next() - 0.5) * (strip.d - 12) };
-        } else if (type === 'howitzer' && placed.length) {
-          const trucks = placed.filter((p) => p.type === 'truck');
-          const near = trucks.length ? trucks[Math.floor(rng.next() * trucks.length)] : placed[0];
-          spot = { x: near.x + 7 + rng.next() * 4, z: near.z + (rng.next() - 0.5) * 8 };
-        } else if (type === 'truck' || type === 'halftrack') {
-          // On the road or the square, where a column would stand.
-          const road = L.roads[Math.floor(rng.next() * L.roads.length)];
-          const k = Math.floor(road.pts.length * (0.25 + rng.next() * 0.5));
-          spot = { x: road.pts[k][0] + (rng.next() - 0.5) * 3, z: road.pts[k][1] + (rng.next() - 0.5) * 3 };
-          if (Math.hypot(spot.x - zone.x, spot.z - zone.z) > zone.r) spot = null;
-        }
-        const p = spot ? (night.canPlace(type, spot.x, spot.z, 0).ok && distToRoute(spot.x, spot.z) > 8 && !placed.some((q) => Math.hypot(q.x - spot!.x, q.z - spot!.z) < spread) ? night.place(type, spot.x, spot.z, rng.next() * 6.28) : null) : null;
-        if (!p) {
-          const q = placeNear(type, zone.x, zone.z, zone.r * (type === 'sherman' ? 0.85 : 0.6));
-          if (!q) missing.push(type);
-        } else placed.push(p);
-      }
-    }
-    // The bivouac.
-    const need: Record<string, number> = { campfire: 0, latrine: 0, laundry: 0, fuel: 0 };
-    for (const key of ['battalions', 'mechCompanies', 'truckCompanies', 'batteries', 'flights'] as const) {
-      for (const e of Object.keys(need)) need[e] += c[key] * ((INTERPRETER.supportPer[key] as any)[e] ?? 0);
-    }
-    for (const e of Object.keys(need)) {
-      for (let i = 0; i < need[e] + (quality === 'good' ? 1 : 0); i++) {
-        if (night.left(e as ToolId) <= 0) { if (i === 0) missing.push(e); continue; }
-        if (!placeNear(e as ToolId, zone.x, zone.z, zone.r * 0.7, 120)) missing.push(e);
-      }
-    }
-    if (quality === 'good' && night.left('net') > 0) {
-      for (const p of placed) if (p.type === 'sherman' && rng.chance(0.5)) night.orderNet(p.id);
-    }
-    night.orderTracksAll();
-    return { placed: placed.length, missing };
+  /** Stages a competent solution for the mission's claim (see sim/solver.ts). */
+  solve(quality: 'good' | 'sloppy' = 'good') {
+    return solveMission(this.night, this.mission, this.world.layout, quality);
   }
 
   /** A one-line summary of the interpretation, for automated checks. */
@@ -917,4 +831,4 @@ export class Game {
   }
 }
 
-export { compass, NavGrid };
+export { compass };

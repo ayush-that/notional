@@ -29,27 +29,27 @@ export interface ToolDef {
 export const TOOLS: Record<ToolId, ToolDef> = {
   sherman: {
     id: 'sherman', name: 'M4 Sherman', short: 'Sherman', kind: 'decoy', cls: 'tank',
-    length: 5.9, width: 2.6, height: 2.7, radius: 3.6, inflateMinutes: 14, needsTracks: true, evidence: null,
+    length: 5.9, width: 2.6, height: 2.7, radius: 3.6, inflateMinutes: 9, needsTracks: true, evidence: null,
     note: 'Inflatable medium tank. Nine make a battalion.',
   },
   halftrack: {
     id: 'halftrack', name: 'M3 half-track', short: 'Half-track', kind: 'decoy', cls: 'mech',
-    length: 6.1, width: 2.2, height: 2.3, radius: 3.6, inflateMinutes: 11, needsTracks: true, evidence: null,
+    length: 6.1, width: 2.2, height: 2.3, radius: 3.6, inflateMinutes: 7, needsTracks: true, evidence: null,
     note: 'Mechanised infantry carrier. Five make a company.',
   },
   truck: {
     id: 'truck', name: 'GMC 2½-ton truck', short: 'Truck', kind: 'decoy', cls: 'truck',
-    length: 6.4, width: 2.3, height: 2.9, radius: 3.7, inflateMinutes: 9, needsTracks: true, evidence: null,
+    length: 6.4, width: 2.3, height: 2.9, radius: 3.7, inflateMinutes: 6, needsTracks: true, evidence: null,
     note: 'Supply truck. Seven make a company. Tows a howitzer.',
   },
   howitzer: {
     id: 'howitzer', name: '105 mm howitzer', short: 'Howitzer', kind: 'decoy', cls: 'gun',
-    length: 5.6, width: 2.2, height: 1.9, radius: 3.2, inflateMinutes: 7, needsTracks: false, evidence: null,
+    length: 5.6, width: 2.2, height: 1.9, radius: 3.2, inflateMinutes: 5, needsTracks: false, evidence: null,
     note: 'Four make a battery. Keep a truck beside each.',
   },
   cub: {
     id: 'cub', name: 'Piper Cub L-4', short: 'Piper Cub', kind: 'decoy', cls: 'air',
-    length: 6.7, width: 10.7, height: 2.0, radius: 5.8, inflateMinutes: 10, needsTracks: false, evidence: null,
+    length: 6.7, width: 10.7, height: 2.0, radius: 5.8, inflateMinutes: 7, needsTracks: false, evidence: null,
     note: 'Observation plane. Two make a flight. Stands on the mown strip.',
   },
   net: {
