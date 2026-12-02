@@ -19,6 +19,7 @@ import { SPECIES, Geo, card, grow, solid, leafTexture, barkMaterial, leafMateria
 import { Rng, lin } from '../lib/core.js';
 import { Layout, pointAt } from './layout';
 import { surface } from '../render/assets';
+import type { FoliageProto } from './models';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
@@ -144,6 +145,8 @@ interface Item {
 interface Bucket {
   trunk: THREE.InstancedMesh | null;
   leaves: THREE.InstancedMesh;
+  /** Real-model parts standing in for trunk and leaves, when loaded. */
+  parts: THREE.InstancedMesh[] | null;
   count: number;
 }
 
@@ -225,7 +228,7 @@ export class Foliage {
           mesh.frustumCulled = true;
           this.group.add(mesh);
         }
-        this.buckets.set(`${key}:${tier}`, { trunk, leaves, count: 0 });
+        this.buckets.set(`${key}:${tier}`, { trunk, leaves, parts: null, count: 0 });
       }
     }
     void m4; void q; void s; void p; void up;
@@ -248,6 +251,43 @@ export class Foliage {
     return proto;
   }
 
+  /**
+   * Swap procedural prototypes for real models. `pick` names the model for a bucket (kind, species, variant,
+   * tier), or null to keep the procedural one. Model geometry is already normalised to the unit prototype.
+   */
+  useModels(pick: (bush: boolean, species: string, variant: number, tier: number) => FoliageProto | null) {
+    const stretched = new Map<THREE.BufferGeometry, THREE.BufferGeometry>();
+    // Hedge bushes overlap their neighbours along the hedge, so the row closes into one bank of leaves.
+    const stretch = (g: THREE.BufferGeometry) => {
+      if (!stretched.has(g)) stretched.set(g, g.clone().scale(1.5, 1, 1.15));
+      return stretched.get(g)!;
+    };
+    for (const [key, b] of this.buckets) {
+      const [kind, species, variant, tier] = key.split(':');
+      const bush = kind === 'b';
+      const proto = pick(bush, species, Number(variant), Number(tier));
+      if (!proto) continue;
+      const capacity = b.leaves.instanceMatrix.count;
+      b.trunk?.removeFromParent();
+      const meshes: THREE.InstancedMesh[] = proto.parts.map((part) => {
+        const mesh = new THREE.InstancedMesh(bush ? stretch(part.geometry) : part.geometry, part.material, capacity);
+        mesh.count = 0;
+        mesh.receiveShadow = true;
+        mesh.castShadow = b.leaves.castShadow;
+        this.group.add(mesh);
+        return mesh;
+      });
+      b.leaves.removeFromParent();
+      b.parts = meshes;
+    }
+    this.lastFocus = { x: 1e9, z: 1e9 };
+    this.setFocus(this.focus.x, this.focus.z, this.focus.wide);
+  }
+
+  private meshes(b: Bucket) {
+    return b.parts ?? [b.leaves, b.trunk];
+  }
+
   /** Move the level-of-detail focus. `wide` is the view from the air, where nothing needs the full model. */
   setFocus(x: number, z: number, wide: boolean) {
     if (wide === this.wide && Math.hypot(x - this.lastFocus.x, z - this.lastFocus.z) < 22) return;
@@ -266,12 +306,11 @@ export class Foliage {
       q.setFromAxisAngle(up, it.yaw);
       s.set(it.sx, it.sy, it.sz);
       m4.compose(p, q, s);
-      b.leaves.setMatrixAt(b.count, m4);
-      if (b.trunk) b.trunk.setMatrixAt(b.count, m4);
+      for (const mesh of this.meshes(b)) mesh?.setMatrixAt(b.count, m4);
       b.count++;
     }
     for (const b of this.buckets.values()) {
-      for (const mesh of [b.leaves, b.trunk]) {
+      for (const mesh of this.meshes(b)) {
         if (!mesh) continue;
         mesh.count = b.count;
         mesh.instanceMatrix.needsUpdate = true;
@@ -288,6 +327,15 @@ export class Foliage {
       const cast = wide || tier === 0 || tier === 2;
       b.leaves.castShadow = cast;
       if (b.trunk) b.trunk.castShadow = wide || tier === 0;
+      for (const m of b.parts ?? []) m.castShadow = cast;
+    }
+  }
+
+  /** Detach the shared real-model parts so disposing the world leaves their geometry and materials alone. */
+  releaseModels() {
+    for (const b of this.buckets.values()) {
+      for (const m of b.parts ?? []) { m.removeFromParent(); m.dispose(); }
+      b.parts = null;
     }
   }
 

@@ -6,7 +6,7 @@ import { createTerrain } from './terrain';
 import { Foliage } from './foliage';
 import { GrassField } from './grass';
 import { buildStructures, wagonSlots } from './buildings';
-import { loadWorldModels, instanceModels, type Proto, type Placement } from './models';
+import { loadWorldModels, loadFoliageModels, instanceModels, type Proto, type Placement } from './models';
 import { createWater } from '../lib/water.js';
 import type { MissionDef } from '../sim/missions';
 
@@ -55,6 +55,16 @@ export class World {
     this.atmosphere = atmosphere;
     scene.add(this.group);
     loadWorldModels().then((protos) => { if (!this.disposed) this.useModels(protos); });
+    loadFoliageModels().then((plants) => {
+      if (this.disposed) return;
+      this.foliage.useModels((bush, species, variant, tier) => {
+        const far = tier > 0 ? '_far' : '';
+        if (bush) return tier < 2 ? plants.get(`bush_${variant % 2 ? 'b' : 'a'}${far}`) ?? null : null;
+        if (species === 'poplar') return plants.get(`poplar${far}`) ?? null;
+        if (species === 'oak' || species === 'beech' || species === 'birch') return plants.get(`oak_${variant % 2 ? 'b' : 'a'}${far}`) ?? null;
+        return null;
+      });
+    });
   }
 
   /** Swap procedural buildings, bridges and wagons for real models where one has loaded. */
@@ -121,6 +131,7 @@ export class World {
       this.models.removeFromParent();
       for (const m of this.models.children as THREE.InstancedMesh[]) m.dispose();
     }
+    this.foliage.releaseModels();
     this.group.traverse((o: any) => {
       if (o.geometry) o.geometry.dispose();
       if (o.material) {

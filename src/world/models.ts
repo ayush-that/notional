@@ -5,6 +5,7 @@
 import * as THREE from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 interface ModelDef {
   file: string;
@@ -155,4 +156,110 @@ export function instanceModels(protos: Map<string, Proto>, placements: Placement
     }
   }
   return group;
+}
+
+// ------------------------------------------------------------------ vegetation and farm props
+export interface FoliageProto { parts: { geometry: THREE.BufferGeometry; material: THREE.Material }[] }
+
+const FOLIAGE: Record<string, { file: string; fit: 'height' | 'box' }> = {
+  oak_a: { file: 'oak_a.glb', fit: 'height' },
+  oak_a_far: { file: 'oak_a_lod1.glb', fit: 'height' },
+  oak_b: { file: 'oak_b.glb', fit: 'height' },
+  oak_b_far: { file: 'oak_b_lod1.glb', fit: 'height' },
+  poplar: { file: 'poplar.glb', fit: 'height' },
+  poplar_far: { file: 'poplar_lod1.glb', fit: 'height' },
+  bush_a: { file: 'hedge_bush_a.glb', fit: 'box' },
+  bush_b: { file: 'hedge_bush_b.glb', fit: 'box' },
+};
+
+/**
+ * A sparser copy of a leaf-card mesh for distant hedges: keeps about `keep` of the cards (triangle pairs) and
+ * enlarges each survivor about its own centre so the crown stays as full.
+ */
+function thinCards(src: THREE.BufferGeometry, keep: number, grow: number) {
+  const g = src.index ? src.toNonIndexed() : src.clone();
+  const names = Object.keys(g.attributes);
+  const pos = g.getAttribute('position');
+  const tris = pos.count / 3;
+  const out: Record<string, number[]> = {};
+  for (const n of names) out[n] = [];
+  const c = new THREE.Vector3(), v = new THREE.Vector3();
+  for (let p = 0; p < tris; p += 2) {
+    const h = Math.sin(p * 12.9898 + 78.233) * 43758.5453;
+    if (h - Math.floor(h) > keep) continue;
+    const n = Math.min(2, tris - p) * 3, first = p * 3;
+    c.set(0, 0, 0);
+    for (let i = 0; i < n; i++) c.add(v.fromBufferAttribute(pos, first + i));
+    c.divideScalar(n);
+    for (const name of names) {
+      const a = g.getAttribute(name);
+      for (let i = 0; i < n; i++) {
+        if (name === 'position') {
+          v.fromBufferAttribute(pos, first + i).sub(c).multiplyScalar(grow).add(c);
+          out[name].push(v.x, v.y, v.z);
+        } else for (let k = 0; k < a.itemSize; k++) out[name].push(a.getComponent(first + i, k));
+      }
+    }
+  }
+  const r = new THREE.BufferGeometry();
+  for (const name of names) r.setAttribute(name, new THREE.Float32BufferAttribute(out[name], g.getAttribute(name).itemSize));
+  r.computeBoundingSphere();
+  return r;
+}
+
+function normaliseFoliage(fit: 'height' | 'box', root: THREE.Object3D): FoliageProto {
+  root.updateMatrixWorld(true);
+  const parts: FoliageProto['parts'] = [];
+  root.traverse((o: any) => {
+    if (o.isMesh) parts.push({ geometry: floatGeometry(o.geometry).applyMatrix4(o.matrixWorld), material: o.material });
+  });
+  const box = new THREE.Box3();
+  for (const p of parts) { p.geometry.computeBoundingBox(); box.union(p.geometry.boundingBox!); }
+  const size = box.getSize(new THREE.Vector3());
+  const m = new THREE.Matrix4();
+  if (fit === 'height') {
+    // Trees keep their proportions and stand on their trunk (the origin); one unit tall.
+    m.makeTranslation(0, -box.min.y, 0).premultiply(new THREE.Matrix4().makeScale(1 / size.y, 1 / size.y, 1 / size.y));
+  } else {
+    // Hedge bushes fill the unit box the procedural bush fills, so the hedge keeps its layout.
+    const c = box.getCenter(new THREE.Vector3());
+    m.makeTranslation(-c.x, -box.min.y, -c.z).premultiply(new THREE.Matrix4().makeScale(1 / size.x, 1 / size.y, 1 / size.z));
+  }
+  for (const p of parts) {
+    p.geometry.applyMatrix4(m);
+    p.geometry.computeBoundingSphere();
+    const mat = p.material as THREE.MeshStandardMaterial;
+    if (mat.alphaTest > 0 || mat.transparent) { mat.transparent = false; mat.alphaTest = 0.5; mat.side = THREE.DoubleSide; }
+  }
+  return { parts };
+}
+
+let foliagePending: Promise<Map<string, FoliageProto>> | null = null;
+
+/** Trees and hedge bushes; `<bush>_far` entries are thinned copies for distant hedges. */
+export function loadFoliageModels(): Promise<Map<string, FoliageProto>> {
+  if (foliagePending) return foliagePending;
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  const out = new Map<string, FoliageProto>();
+  foliagePending = Promise.all(Object.entries(FOLIAGE).map(([key, def]) =>
+    loader.loadAsync(`${base}assets/models/world/${def.file}`)
+      .then((gltf) => {
+        const proto = normaliseFoliage(def.fit, gltf.scene);
+        if (def.fit === 'box') {
+          // A bocage hedge is denser than any garden bush: fill each one with a second, turned copy of its leaves.
+          for (const p of proto.parts) {
+            if (!((p.material as any).alphaTest > 0)) continue;
+            const turned = p.geometry.clone().rotateY(Math.PI / 2).scale(0.92, 0.88, 0.92);
+            p.geometry = mergeGeometries([p.geometry, turned]) ?? p.geometry;
+          }
+        }
+        out.set(key, proto);
+        if (def.fit === 'box') {
+          // Far hedges: thinned leaf cards only, the branches inside are never seen from there.
+          out.set(`${key}_far`, { parts: proto.parts.filter((p) => (p.material as any).alphaTest > 0).map((p) => ({ geometry: thinCards(p.geometry, 0.35, 1.4), material: p.material })) });
+        }
+      })
+      .catch((e) => console.warn(`[models] ${def.file} failed, keeping the procedural plant`, e)),
+  )).then(() => out);
+  return foliagePending;
 }
