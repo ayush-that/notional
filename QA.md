@@ -41,4 +41,4 @@ The shared Chrome window was occupied by the user's fullscreen movie and by othe
 - The recon print looked like the oblique dawn view rather than the vertical photo. That is most likely a stale canvas from rendering in a hidden tab, not a game bug, but it needs a recheck in a visible tab.
 - The outcome map animates with `requestAnimationFrame`, so its caption never appeared in the hidden tab; debrief was reached through the hook.
 - Frame rate: 38 to 60 fps in the visible tab at the start, at 1600x900 on WebGPU (Apple Metal). Boot took about 28 s.
-- Reload mid-campaign: the save survived two reloads (seenHelp, lessonDone, M1 record and unlocked=2 were kept), but Continue was not clicked after a reload.
+- Reload mid-campaign: the save survived two page reloads (`seenHelp` was kept), but both reloads happened before a mission was finished, so a reload with a mission record, and Continue after it, were not tested.
