@@ -279,7 +279,7 @@ h1, h2, h3 { margin: 0; font-weight: 500; }
 /* ------------------------------------------------------------------ staff map */
 #screen-outcome { background: #0d0b09; }
 #screen-outcome canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-#screen-outcome .caption { position: absolute; left: 5vw; bottom: 6vh; max-width: 520px; padding: 26px 30px 24px; background: rgba(14, 13, 12, 0.9); box-shadow: none; color: var(--light); font-size: 14px; line-height: 1.55; }
+#screen-outcome .caption { position: absolute; left: 5vw; bottom: 6vh; max-width: 520px; padding: 26px 30px 24px; background: #141311; box-shadow: none; color: var(--light); font-size: 14px; line-height: 1.55; }
 #screen-outcome .caption .small { color: var(--light-soft); font-size: 12px; }
 #screen-outcome .caption .small:first-child { display: none; }
 #screen-outcome .caption h2 { font-size: 24px; font-weight: 500; margin-bottom: 4px; }
