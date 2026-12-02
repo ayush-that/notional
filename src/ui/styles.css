@@ -254,16 +254,17 @@ h1, h2, h3 { margin: 0; font-weight: 500; }
 /* ------------------------------------------------------------------ light table
    The print is the object: glossy paper with its white border, lying on the desk under the lamp. The
    interpreter's verdict is set as plain type in the dark beside it. */
-#screen-analysis { background: radial-gradient(ellipse 55% 65% at 50% 50%, #2a2622, #121110 75%); }
+#screen-analysis { --report: min(19vw, 300px); background: radial-gradient(ellipse 55% 65% at 50% 50%, #2a2622, #121110 75%); }
 #screen-analysis .table {
   position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(-0.5deg);
-  height: min(88vh, 56vw); width: min(88vh, 56vw);
+  /* Never wider than the gap between the report and the side column. */
+  height: min(88vh, 56vw, 100vw - 8vw - 2 * var(--report) - 48px); width: min(88vh, 56vw, 100vw - 8vw - 2 * var(--report) - 48px);
   background: #f2efe6;
   padding: 12px;
   box-shadow: 0 1px 1px rgba(0, 0, 0, 0.5), 0 28px 60px -16px rgba(0, 0, 0, 0.85);
 }
 #screen-analysis .table canvas { position: absolute; left: 12px; top: 12px; width: calc(100% - 24px); height: calc(100% - 24px); }
-#screen-analysis .report { position: absolute; left: 4vw; top: 8vh; width: min(19vw, 300px); padding: 0; background: none; box-shadow: none; color: var(--light); font-size: 13px; line-height: 1.5; }
+#screen-analysis .report { position: absolute; left: 4vw; top: 8vh; width: var(--report); padding: 0; background: none; box-shadow: none; color: var(--light); font-size: 13px; line-height: 1.5; }
 #screen-analysis .report h2 { font-size: 13px; font-weight: 500; letter-spacing: 0.08em; color: var(--light-soft); }
 #screen-analysis .report .no { font-size: 12px; color: var(--light-soft); margin-top: 2px; }
 #screen-analysis .report .rule { opacity: 0.2; margin: 16px 0; }
@@ -320,7 +321,7 @@ h1, h2, h3 { margin: 0; font-weight: 500; }
 @media (max-width: 1100px) {
   #screen-briefing .right { width: 40vw; }
   #screen-briefing .left { width: 50vw; }
-  #screen-analysis .report { width: 22vw; }
+  #screen-analysis { --report: 22vw; }
 }
 
 /* Single-word labels arrive in capitals; set them as words. */
