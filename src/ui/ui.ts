@@ -622,7 +622,8 @@ export class UI {
     const token = { aborted: false };
     this.analysisAbort = token;
     const done = () => new Promise<void>((resolve) => {
-      const finish = () => { next.style.display = ''; skip.style.display = 'none'; next.focus(); resolve(); };
+      // No focus on the button: a stray key press must not carry the player past the print.
+      const finish = () => { next.style.display = ''; skip.style.display = 'none'; resolve(); };
       // If the reveal is skipped or cut short, jump to the finished state.
       (token as any).finish = () => {
         pencil.draw(result.tells, result.tells.length);
