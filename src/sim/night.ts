@@ -230,7 +230,7 @@ export class Night {
     this.crowd.clear();
 
     // The squads wait at the camp.
-    const squads = mission.id === 'crossroads' ? 3 : mission.id === 'ferdinand' || mission.id === 'railyard' ? 6 : mission.id === 'forest' ? 5 : 4;
+    const squads = mission.id === 'crossroads' ? 4 : mission.id === 'ferdinand' || mission.id === 'railyard' ? 6 : mission.id === 'forest' ? 5 : 4;
     const camp = mission.layout.camp;
     for (let i = 0; i < squads; i++) {
       const men: Man[] = [];
@@ -648,7 +648,7 @@ export class Night {
           // Nothing ordered: go and pump whatever is going soft, worst first.
           let worst: Placed | null = null;
           for (const p of this.placed) {
-            if (p.kind !== 'decoy' || p.status !== 'up' || p.found || p.squad >= 0 || p.pressure > 0.62) continue;
+            if (p.kind !== 'decoy' || p.status !== 'up' || p.found || p.squad >= 0 || p.pressure > 0.76) continue;
             if (!worst || p.pressure < worst.pressure) worst = p;
           }
           if (worst) {
@@ -840,7 +840,7 @@ export class Night {
       const [rx, rz] = this.roadPointFor(d.target);
       // If it is standing in a field, go back the way it came before setting out along the road.
       const from = d.trailStart ?? [d.x, d.z];
-      d.route = this.navDozer.findPath(from[0], from[1], rx, rz) ?? [[rx, rz]];
+      d.route = this.navDozer.findPath(from[0], from[1], rx, rz, true) ?? this.navDozer.findPath(from[0], from[1], rx, rz) ?? [[rx, rz]];
       d.routeIndex = 0;
       if (d.trail) { this.endTrail(); }
     }
@@ -927,19 +927,19 @@ export class Night {
     const dx = tx - d.x, dz = tz - d.z;
     const dist = Math.hypot(dx, dz);
     const speed = d.leg === 'road' ? 5.2 : 3.6;
-    const step = speed * dt;
-    if (dist <= step) {
+    if (dist < 0.5) {
       d.x = tx; d.z = tz; d.routeIndex++;
       return d.routeIndex >= d.route.length;
     }
-    // Turn toward the waypoint, slower when the turn is sharp.
-    const want = Math.atan2(dx, dz);
-    let dy = want - d.yaw;
+    let dy = Math.atan2(dx, dz) - d.yaw;
     while (dy > Math.PI) dy -= Math.PI * 2;
     while (dy < -Math.PI) dy += Math.PI * 2;
-    const turn = Math.max(-1.6 * dt, Math.min(1.6 * dt, dy));
-    d.yaw += turn;
-    const go = step * Math.max(0.25, Math.cos(dy));
+    const maxTurn = 2.6 * dt;
+    d.yaw += Math.max(-maxTurn, Math.min(maxTurn, dy));
+    // Nearly stopped for a sharp turn, and never a step past the waypoint: a tracked machine can pivot,
+    // and this keeps it from circling a point it cannot quite reach.
+    const align = Math.max(0.08, Math.cos(Math.min(Math.abs(dy), Math.PI / 2)));
+    const go = Math.min(speed * dt * align, dist);
     d.x += Math.sin(d.yaw) * go; d.z += Math.cos(d.yaw) * go;
     return false;
   }

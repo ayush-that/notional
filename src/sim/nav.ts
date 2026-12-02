@@ -87,8 +87,23 @@ export class NavGrid {
     return true;
   }
 
-  /** A path as a short list of waypoints, or null if there is no way. The end points are snapped to open ground. */
-  findPath(ax: number, az: number, bx: number, bz: number): Vec2[] | null {
+  /** True if a straight drive between two points stays on road, yard or ballast the whole way. */
+  lineHard(ax: number, az: number, bx: number, bz: number): boolean {
+    const d = Math.hypot(bx - ax, bz - az);
+    const steps = Math.max(1, Math.ceil(d / (this.cell * 0.5)));
+    for (let s = 0; s <= steps; s++) {
+      const t = s / steps;
+      if (this.cost[this.idx(ax + (bx - ax) * t, az + (bz - az) * t)] !== 1) return false;
+    }
+    return true;
+  }
+
+  /**
+   * A path as a short list of waypoints, or null if there is no way. With `hardOnly`, straight runs are
+   * allowed only along made-up ground, so a route follows the road instead of cutting across the field.
+   * The end points are snapped to open ground.
+   */
+  findPath(ax: number, az: number, bx: number, bz: number, hardOnly = false): Vec2[] | null {
     const start = this.idx(...this.nearestFree(ax, az));
     const goal = this.idx(...this.nearestFree(bx, bz));
     if (start === goal) return [[bx, bz]];
@@ -163,6 +178,7 @@ export class NavGrid {
     while (a < pts.length - 1) {
       let b = pts.length - 1;
       while (b > a + 1 && !this.lineFree(pts[a][0], pts[a][1], pts[b][0], pts[b][1])) b--;
+      if (hardOnly) while (b > a + 1 && !this.lineHard(pts[a][0], pts[a][1], pts[b][0], pts[b][1])) b--;
       out.push(pts[b]);
       a = b;
     }
