@@ -27,7 +27,13 @@ const CANVAS_NET = lin(0x3c4426);
 // ---------------------------------------------------------------------------------------------- static props
 /** The fire's stones and logs, a real model once loaded (models.ts); the flame stays procedural. */
 export function buildCampfire(): THREE.BufferGeometry {
-  return withModel(buildCampfireShape(), 'campfire', { decoy: false, scale: 0.0095 });
+  return withModel(buildCampfireShape(), 'campfire', {
+    decoy: false, scale: 0.0095,
+    also: [
+      { id: 'pup_tent', scale: 0.62, copies: [[3.4, -1.6, 0.35]] },
+      { id: 'ammo_crates', scale: 1, copies: [[-1.9, 1.3, 0.2], [-1.85, 1.35, 0.25, 0.22], [-1.5, 1.95, 1.5]] },
+    ],
+  });
 }
 
 function buildCampfireShape(): THREE.BufferGeometry {
@@ -140,7 +146,11 @@ export function buildLaundry(): THREE.BufferGeometry {
 
 /** The fuel dump: clusters of drums under the net's poles once the model arrives. */
 export function buildFuel(): THREE.BufferGeometry {
-  return withModel(buildFuelShape(), 'fueldrums', { decoy: false, scale: 0.001, copies: [[-1.0, -0.5, 0.3], [0.45, -0.55, 2.1], [1.15, 0.25, 4.0]], extra: buildFuelPoles });
+  return withModel(buildFuelShape(), 'fueldrums', { decoy: false, scale: 0.001, copies: [[-1.0, -0.5, 0.3], [0.45, -0.55, 2.1], [1.15, 0.25, 4.0]], extra: buildFuelPoles,
+    also: [
+      { id: 'jerrycan', scale: 0.011, copies: [[-1.3, 0.5, 0], [-0.95, 0.5, 0.05], [-0.6, 0.52, -0.04], [-1.1, 0.72, 0.1], [-0.8, 0.5, 0, 0.47]] },
+      { id: 'sandbags', scale: 0.78, copies: [[0, -1.65, 0]] },
+    ] });
 }
 
 /** The four poles that carry the net, kept with the real drums. */

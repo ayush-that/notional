@@ -11,7 +11,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { Fn, positionGeometry, normalGeometry, userData, vec3, float, mix, hash, screenCoordinate, floor, mx_noise_float } from 'three/tsl';
 
-export type ModelId = 'sherman' | 'halftrack' | 'truck' | 'cub' | 'dozer' | 'campfire' | 'outhouse' | 'fueldrums';
+export type ModelId = 'sherman' | 'halftrack' | 'truck' | 'cub' | 'dozer' | 'campfire' | 'outhouse' | 'fueldrums' | 'pup_tent' | 'ammo_crates' | 'sandbags' | 'jerrycan';
 
 interface Part { geometry: THREE.BufferGeometry; source: THREE.Material }
 interface Model { parts: Part[]; box: THREE.Box3; materials: Map<string, THREE.Material[]> }
@@ -143,6 +143,8 @@ export interface ModelOptions {
   copies?: [number, number, number][];
   /** Extra procedural pieces drawn with the mesh's own material alongside the model (the sound truck's horns). */
   extra?: () => THREE.BufferGeometry;
+  /** Other models set down around this one, standing on the ground: [x, z, turn, height above ground]. */
+  also?: { id: ModelId; scale: number; copies: [number, number, number, number?][] }[];
 }
 
 interface Instance { group: THREE.Group; fade: THREE.Vector2 }
@@ -208,6 +210,27 @@ export function withModel(geometry: THREE.BufferGeometry, id: ModelId, opts: Mod
         const s = Math.min((pb.max.x - pb.min.x) / (mb.max.x - mb.min.x), (pb.max.z - pb.min.z) / (mb.max.z - mb.min.z));
         group.scale.setScalar(s);
         group.position.set((pb.max.x + pb.min.x) / 2 - ((mb.max.x + mb.min.x) / 2) * s, 0, (pb.max.z + pb.min.z) / 2 - ((mb.max.z + mb.min.z) / 2) * s);
+      }
+      for (const a of opts.also ?? []) {
+        loadModel(a.id).then((m) => {
+          if (!m) return;
+          const mats = materialsFor(m, false);
+          for (const [x, z, r, y = 0] of a.copies) {
+            const copy = new THREE.Group();
+            copy.position.set(x, y - m.box.min.y * a.scale, z);
+            copy.rotation.y = r;
+            copy.scale.setScalar(a.scale);
+            m.parts.forEach((part, i) => {
+              const child = new THREE.Mesh(part.geometry, mats[i]);
+              child.castShadow = mesh.castShadow;
+              child.receiveShadow = true;
+              child.userData.uState = ZERO;
+              child.userData.uModel = ZERO;
+              copy.add(child);
+            });
+            group.add(copy);
+          }
+        });
       }
       inst = { group, fade };
       mesh.userData.modelInstance = inst;
