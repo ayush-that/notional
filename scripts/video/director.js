@@ -18,6 +18,7 @@
   // ------------------------------------------------------------------------------------------ frame clock
   const rec = { frame: 0, done: false, pending: null, waiting: null, capturing: false, shot: '', log: { states: [], triggers: [] }, cam: null, before: null, starts: {} };
   window.__rec = rec;
+  rec.fps = FPS;
   const F = (capture = true) => new Promise((resolve) => { rec.pending = { capture, resolve }; });
   const gpu = async () => {
     const dev = g.renderer.backend?.device;
@@ -63,6 +64,10 @@
   const trigger = (name, ...args) => rec.log.triggers.push([rec.frame, name, args]);
 
   // ----------------------------------------------------------------------------------- sound log hooks
+  // Trailer-only exposure lift: the night reads on a phone screen without touching the game's look.
+  const skyUpdate = g.sky.update.bind(g.sky);
+  g.sky.update = (...a) => { const p = skyUpdate(...a); p.exposure *= rec.exposure ?? 1; return p; };
+
   const A = g.audio;
   const origUpdate = A.update.bind(A);
   A.update = (dt, st) => { rec.lastState = st; return origUpdate(dt, st); };
@@ -200,20 +205,28 @@
   const shots = [];
   const add = (name, fn) => shots.push({ name, fn });
 
+  // Night shots get a trailer-only exposure lift; the story runs from full night through the blue hour to a
+  // golden dawn. Each shot may name the x centre the square cut should keep (rec.focus).
+  rec.focus = {};
+  const NIGHT = 1.85;
+  const nearest = (list, o) => list.slice().sort((p, q) => Math.hypot(p.x - o.x, p.z - o.z) - Math.hypot(q.x - o.x, q.z - o.z));
+  const caption1 = (text, t, dur) => { caption.textContent = text; caption.style.opacity = String(fade(t, 0.35, 0.85, dur - 0.7, dur - 0.15)); };
+
   add('cold', async () => {
-    const camp = L().camp;
-    const s = ofType('sherman')[0] ?? camp;
-    const ang = clearAngle(s, 46, Math.atan2(s.x - camp.x, s.z - camp.z) + 0.9);
-    const a = around(s, 46, ang, 1.3), b = around(s, 38, ang + 0.06, 1.5);
-    N.setClock(g.mission.start + 60);
-    const cam = dolly({ pos: a, target: [s.x, 6, s.z] }, { pos: b, target: [s.x, 3.5, s.z] }, [46, 44]);
+    const f = ofType('campfire')[0] ?? L().camp;
+    const ang = clearAngle(f, 9, 1.5);
+    N.setClock(g.mission.start + 150);
+    rec.exposure = NIGHT;
+    const cam = dolly({ pos: around(f, 10.5, ang - 0.08, 1.7), target: [f.x, 1.0, f.z] }, { pos: around(f, 8.6, ang + 0.05, 1.55), target: [f.x, 0.8, f.z] }, [43, 42]);
     const lower = document.createElement('div'); lower.className = 'caption'; caption.replaceWith(lower);
-    const type = typer(lower, 'NORMANDY  ·  AUGUST 1944', 2.2, 20);
-    await shot('cold', 6.5, (t, u) => {
+    lower.style.textAlign = 'center';
+    const text = 'NORMANDY  ·  AUGUST 1944';
+    const type = typer(lower, text, 1.4, 22);
+    await shot('cold', 4.6, (t, u) => {
       rec.cam = cam(u);
-      setBlack(1 - ease(t / 1.6));
+      setBlack(1 - ease(t / 1.2));
       type(t);
-      lower.style.opacity = String(1 - ease((t - 5.6) / 0.8));
+      lower.style.opacity = String(1 - ease((t - 3.9) / 0.6));
     });
     lower.replaceWith(caption);
   });
@@ -223,11 +236,11 @@
     const h = document.createElement('div'); h.className = 'title'; h.textContent = 'NOTIONAL';
     card.append(h);
     let stamped = false;
-    await shot('title', 3.6, (t) => {
+    await shot('title', 2.6, (t) => {
       setBlack(1);
-      if (!stamped && t >= 0.35) { stamped = true; trigger('stamp'); }
-      h.style.opacity = String(ease((t - 0.35) / 0.9) * (1 - ease((t - 3.0) / 0.6)));
-      h.style.letterSpacing = `${lerp(0.36, 0.32, ease(t / 3.6))}em`;
+      if (!stamped && t >= 0.25) { stamped = true; trigger('stamp'); }
+      h.style.opacity = String(ease((t - 0.25) / 0.6) * (1 - ease((t - 2.1) / 0.5)));
+      h.style.letterSpacing = `${lerp(0.36, 0.32, ease(t / 2.6))}em`;
     });
     clearText();
   });
@@ -237,33 +250,33 @@
     const a = document.createElement('div'); a.className = 'line';
     const b = document.createElement('div'); b.className = 'sub';
     card.append(a, b);
-    const ta = typer(a, '1944. The Ghost Army.', 0.3, 22);
-    const tb = typer(b, 'Rubber tanks. Fake tracks. Staged camps.', 1.7, 30);
-    await shot('ghost', 4.4, (t) => {
+    const ta = typer(a, 'The Ghost Army.', 0.2, 24);
+    const tb = typer(b, 'Rubber tanks. Fake tracks. One night.', 1.1, 32);
+    await shot('ghost', 3.3, (t) => {
       setBlack(1);
       ta(t); tb(t);
-      card.style.opacity = String(1 - ease((t - 3.8) / 0.6));
+      card.style.opacity = String(1 - ease((t - 2.8) / 0.5));
     });
     card.style.opacity = '1';
     clearText();
   });
 
   add('inflate', async () => {
-    const s = ofType('sherman').sort((p, q) => Math.hypot(p.x - L().camp.x, p.z - L().camp.z) - Math.hypot(q.x - L().camp.x, q.z - L().camp.z))[0];
+    const s = nearest(ofType('sherman'), L().camp)[0];
     const job = heap(s);
     await settle(4);
     const yaw = s.rot ?? 0;
     const side = clearAngle(s, 12, yaw + Math.PI / 2 + 0.55);
-    const a = around(s, 11.5, side, 1.25), b = around(s, 9.0, side + 0.12, 1.45);
-    N.setClock(g.mission.start + 90);
-    const cam = dolly({ pos: a, target: [s.x, 0.9, s.z] }, { pos: b, target: [s.x, 1.25, s.z] }, [42, 40]);
+    const a = around(s, 10.5, side, 1.2), b = around(s, 8.2, side + 0.14, 1.5);
+    N.setClock(g.mission.start + 150);
+    rec.exposure = NIGHT * 1.05;
+    const cam = dolly({ pos: a, target: [s.x, 0.8, s.z] }, { pos: b, target: [s.x, 1.3, s.z] }, [42, 40]);
     rec.before = () => { job.progress = clamp(job.progress, 0, job.minutes); };
-    await shot('inflate', 6.2, (t, u) => {
+    await shot('inflate', 5.0, (t, u) => {
       rec.cam = cam(u);
-      setBlack(1 - ease(t / 0.35));
-      job.progress = job.minutes * ease(clamp((t - 0.3) / 5.2, 0, 1)) * 0.995;
-      caption.textContent = t > 0.6 ? 'Inflate the tanks' : '';
-      caption.style.opacity = String(fade(t, 0.6, 1.2, 5.2, 6.0));
+      setBlack(1 - ease(t / 0.3));
+      job.progress = job.minutes * ease(clamp((t - 0.2) / 4.0, 0, 1)) * 0.995;
+      caption1('Inflate the tanks', t, 5.0);
     });
     rec.before = null;
     job.progress = job.minutes;
@@ -271,137 +284,149 @@
   });
 
   add('dozer', async () => {
-    const n = g.night, d = n.dozer;
-    const camp = L().camp;
-    const decoys = n.placed.filter((p) => p.kind === 'decoy' && p.status === 'up').sort((p, q) => Math.hypot(q.x - camp.x, q.z - camp.z) - Math.hypot(p.x - camp.x, p.z - camp.z));
-    let target = decoys.find((p) => n.orderTracks(p.id));
-    if (!target) {
-      // Every vehicle already has its tracks: put one down again so the bulldozer has work to do.
-      const p = decoys[0];
-      N.remove(p.id);
-      const id = N.place(p.type, p.x, p.z, p.rot);
-      target = n.byId(id);
-      target.inflate = 1; target.status = 'up'; target.pressure = 1;
-      n.jobs = n.jobs.filter((j) => j.target !== target);
-      for (const sq of n.squads) if (sq.job?.target === target) { sq.job = null; sq.state = 'camp'; }
-      n.orderTracks(id);
+    const n = g.night, d = n.dozer, W = g.world.layout;
+    // A fresh tank out in an open field, well off the road, so the machine has a long cut to make.
+    const ph = L().photo;
+    let spot = null;
+    for (let k = 0; k < 400 && !spot; k++) {
+      const a = k * 2.399, r = 20 + (k % 23) * 4.5;
+      const x = ph.x + Math.sin(a) * r, z = ph.z + Math.cos(a) * r;
+      const road = W.distanceToRoad(x, z).d;
+      if (road < 30 || road > 55) continue;
+      if (n.placed.some((p) => Math.hypot(p.x - x, p.z - z) < 22)) continue;
+      if (n.trails.some((tr) => (tr.points ?? tr.pts ?? []).some?.((q) => Math.hypot((q.x ?? q[0]) - x, (q.z ?? q[1]) - z) < 12))) continue;
+      if (W.trees.some((tr) => Math.hypot(tr.x - x, tr.z - z) < 10)) continue;
+      const free = ofType('sherman').find((p) => p.squad == null);
+      if (free) N.remove(free.id);
+      const id = N.place('sherman', x, z, a);
+      if (typeof id === 'number') spot = n.byId(id);
     }
-    // Run the night on, unseen, until the machine is out in the field on its way to the vehicle.
+    const target = spot;
+    target.inflate = 1; target.status = 'up'; target.pressure = 1;
+    n.jobs = n.jobs.filter((j) => j.target !== target);
+    for (const sq of n.squads) if (sq.job?.target === target) { sq.job = null; sq.state = 'camp'; }
+    n.orderTracks(target.id);
     const m0 = g.clock.minutes;
-    for (let i = 0; i < 800 && !(d.leg === 'out' && Math.hypot(d.x - target.x, d.z - target.z) < 40); i++) { g.fastForward(0.25); g.clock.minutes = m0; }
-    rec.dozerLeg = d.leg;
-    await settle(10);
-    N.setClock(g.mission.start + 120);
-    let px = null, pz = null;
-    g.timeScale = 2.2;
-    await shot('dozer', 5.2, (t, u) => {
-      const yaw = d.yaw ?? 0;
-      const side = yaw + Math.PI / 2;
-      const cx = d.x + Math.sin(side) * 8 - Math.sin(yaw) * lerp(6, 2, u), cz = d.z + Math.cos(side) * 8 - Math.cos(yaw) * lerp(6, 2, u);
-      px = px === null ? cx : lerp(px, cx, 0.12); pz = pz === null ? cz : lerp(pz, cz, 0.12);
-      rec.cam = { pos: [px, 2.2, pz], target: [d.x + Math.sin(yaw) * 2, 1.0, d.z + Math.cos(yaw) * 2], fov: 44 };
-      caption.textContent = 'Cut the tracks';
-      caption.style.opacity = String(fade(t, 0.4, 1.0, 4.4, 5.1));
+    for (let i = 0; i < 1600 && !(d.target === target && d.leg === 'out' && !W.isHard(d.x, d.z) && Math.hypot(d.x - target.x, d.z - target.z) < 34); i++) { g.fastForward(0.1); g.clock.minutes = m0; }
+    rec.dozerInfo = { leg: d.leg, dist: Math.hypot(d.x - target.x, d.z - target.z), log: n.dozerLog.slice(-4) };
+    await settle(4);
+    N.setClock(g.mission.dawn - 125);
+    rec.exposure = 1.5;
+    g.timeScale = 2.4;
+    // From beside the tank, looking back up the cut: the machine comes on, laying its tracks behind it.
+    const back = Math.atan2(d.x - target.x, d.z - target.z);
+    const camAng = back + 0.75;
+    const pos = around(target, 11, camAng, 2.3);
+    let lx = null, lz = null;
+    await shot('dozer', 4.4, (t, u) => {
+      const tx = lerp(d.x, target.x, 0.42), tz = lerp(d.z, target.z, 0.42);
+      lx = lx === null ? tx : lerp(lx, tx, 0.1); lz = lz === null ? tz : lerp(lz, tz, 0.1);
+      rec.cam = { pos: [pos[0] + Math.sin(camAng + 1.57) * u * 1.5, pos[1], pos[2] + Math.cos(camAng + 1.57) * u * 1.5], target: [lx, 0.9, lz], fov: 46 };
+      caption1('Cut the tracks', t, 4.4);
     });
     g.timeScale = 1;
   });
 
-  add('fires', async () => {
-    const fires = ofType('campfire'), lines = ofType('laundry');
-    const d = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
-    let f = fires[0] ?? L().camp, l = lines[0] ?? f, bestD = Infinity;
-    for (const ff of fires) for (const ll of lines) if (d(ff, ll) < bestD && d(ff, ll) > 3) { bestD = d(ff, ll); f = ff; l = ll; }
-    const near = bestD < 18;
-    const mid = near ? { x: f.x * 0.65 + l.x * 0.35, z: f.z * 0.65 + l.z * 0.35 } : f;
-    const ang = clearAngle(mid, 9, near ? Math.atan2(l.x - f.x, l.z - f.z) + Math.PI * 0.75 : 0);
-    N.setClock(g.mission.start + 100);
-    const cam = dolly({ pos: around(mid, 9.5, ang, 1.4), target: [mid.x, 0.9, mid.z] }, { pos: around(mid, 7, ang + 0.18, 1.25), target: [mid.x, 0.8, mid.z] }, [44, 42]);
-    await shot('fires', 5.2, (t, u) => {
+  add('camp', async () => {
+    const f = nearest(ofType('campfire'), L().camp)[1] ?? L().camp;
+    const ang = clearAngle(f, 9, 1.5 + Math.PI * 0.6);
+    N.setClock(g.mission.dawn - 112);
+    rec.exposure = 1.45;
+    const cam = dolly({ pos: around(f, 10, ang, 1.7), target: [f.x, 1.0, f.z] }, { pos: around(f, 8.5, ang + 0.2, 1.5), target: [f.x, 0.9, f.z] }, [46, 44]);
+    await shot('camp', 4.0, (t, u) => {
       rec.cam = cam(u);
-      caption.textContent = 'Light the fires';
-      caption.style.opacity = String(fade(t, 0.4, 1.0, 4.4, 5.1));
+      caption1('Light the fires', t, 4.0);
     });
   });
 
   add('wide', async () => {
-    const ph = L().photo;
-    const c = { x: ph.x, z: ph.z };
+    // The whole fake battalion from the camp side, low, with the sun coming up behind it.
+    const vs = g.night.placed.filter((p) => p.kind === 'decoy' && p.status === 'up');
+    const cx = vs.reduce((a, p) => a + p.x, 0) / Math.max(1, vs.length), cz = vs.reduce((a, p) => a + p.z, 0) / Math.max(1, vs.length);
+    const c = { x: cx, z: cz };
     const camp = L().camp;
-    const ang = Math.atan2(camp.x - ph.x, camp.z - ph.z) + Math.PI + 0.4;
-    N.setClock(g.mission.start + 140);
-    const cam = dolly({ pos: around(c, ph.half * 1.5, ang, 55), target: [c.x, 0, c.z] }, { pos: around(c, ph.half * 1.2, ang + 0.25, 42), target: [c.x, 0, c.z] }, [50, 48]);
-    P.mode = 'top';
-    await shot('wide', 5.4, (t, u) => {
-      rec.cam = { ...cam(u), focus: [c.x, c.z] };
-      P.top.height = 120;
-      caption.textContent = 'By dawn, an armoured division';
-      caption.style.opacity = String(fade(t, 0.5, 1.1, 4.6, 5.3));
+    const ang = Math.atan2(camp.x - cx, camp.z - cz);
+    N.setClock(g.mission.dawn - 55);
+    rec.exposure = 1;
+    const cam = dolly({ pos: around(c, 120, ang - 0.12, 34), target: [cx, 0, cz] }, { pos: around(c, 100, ang + 0.06, 26), target: [cx, 0, cz] }, [48, 46]);
+    await shot('wide', 4.8, (t, u) => {
+      rec.cam = cam(u);
+      caption1('By dawn, an armoured division', t, 4.8);
     });
-    P.mode = 'fp';
   });
 
-  add('clock', async () => {
-    const camp = L().camp;
+  add('dawn', async () => {
     const { Wristwatch } = await import('/src/ui/watch.ts');
     const w = new Wristwatch();
     watchbox.replaceChildren(w.el);
-    const from = g.mission.dawn - 95, to = g.mission.dawn - 28;
-    const s = ofType('sherman')[1] ?? camp;
-    const ang = Math.atan2(s.x - camp.x, s.z - camp.z) + 2.2;
-    const cam = dolly({ pos: around(s, 22, ang, 1.2), target: [s.x, 8, s.z] }, { pos: around(s, 20, ang + 0.05, 1.2), target: [s.x, 9, s.z] }, [52, 52]);
-    await shot('clock', 3.4, (t, u) => {
-      const m = lerp(from, to, ease(u));
+    const b = g.world.layout.bridges?.[0] ?? L().photo;
+    rec.exposure = 1;
+    const from = g.mission.dawn - 52, to = g.mission.dawn - 30;
+    const cam = dolly({ pos: [b.x - 64, 5.2, b.z + 27], target: [b.x, 2.4, b.z] }, { pos: [b.x - 57, 4.6, b.z + 23], target: [b.x, 2, b.z] }, [45, 43]);
+    await shot('dawn', 3.6, (t, u) => {
+      const m = lerp(from, to, u);
       N.setClock(m);
       w.set(m, g.mission.dawn);
       rec.cam = cam(u);
-      watchbox.style.opacity = String(fade(t, 0.0, 0.4, 3.0, 3.4) * 0.97);
+      watchbox.style.opacity = String(fade(t, 0.3, 0.8, 3.1, 3.6) * 0.97);
     });
     watchbox.replaceChildren();
+    // The poster: the first frames of the dawn shot, before the watch comes in.
+    rec.posterFrame = rec.starts.dawn + 3;
   });
 
   add('flight', async () => {
-    rec.cam = rec.cam ?? { pos: [L().camp.x, 2, L().camp.z], target: [L().camp.x + 10, 2, L().camp.z] };
+    rec.exposure = 1;
     g.hud = true; g.ui.setVisible(true);
     N.setClock(g.mission.dawn - 20);
-    // A tired crew: two tanks have gone soft in the night, so the interpreter has something to circle.
-    ofType('sherman').slice(-2).forEach((p) => { p.pressure = 0.25; });
+    // One tired tank has gone soft in the night: the interpreter circles it, and still believes the rest.
+    ofType('sherman').slice(-1).forEach((p) => { p.pressure = 0.25; });
     g.night.update(0.016, 0.01);
     g.endNight();
-    g.cine.t = 4.2;
-    trigger('flyover', 11);
-    let shut = false;
-    await shot('flight', 8.6, (t) => {
-      setBlack(0);
-      if (!shut && g.cine?.shot) shut = true;
-      caption.textContent = '';
-    });
+    g.cine.t = 5.0;
+    trigger('flyover', 9);
+    await shot('flight', 6.8, () => { setBlack(0); caption.textContent = ''; });
   });
 
   add('analysis', async () => {
     await waitFor(() => g.phase === 'analysis', 200);
     const scr = document.getElementById('screen-analysis');
     const table = scr?.querySelector('.table');
-    await shot('analysis', 10.0, (t, u) => {
-      setBlack(t > 9.4 ? (t - 9.4) / 0.6 : 0);
+    if (table) { const r = table.getBoundingClientRect(); rec.focus.analysis = r.left + r.width / 2; }
+    await shot('analysis', 7.4, (t, u) => {
+      setBlack(t > 6.9 ? (t - 6.9) / 0.5 : 0);
       if (!scr || !table) return;
-      scr.style.transform = '';
       const r = table.getBoundingClientRect();
-      const cx = r.left + r.width / 2, cy = r.top + r.height / 2, k = ease(u);
-      scr.style.transformOrigin = `${cx}px ${cy}px`;
-      scr.style.transform = `translate(${(960 - cx) * (0.4 + 0.5 * k)}px, ${(540 - cy) * k}px) scale(${lerp(1.1, 1.5, k)})`;
+      scr.style.transformOrigin = `${(rec.focus.analysis ?? 960)}px ${r.top + r.height / 2}px`;
+      scr.style.transform = `scale(${lerp(1, 1.06, ease(u))})`;
     });
     if (scr) scr.style.transform = '';
   });
 
   add('verdict', async () => {
     g.enterOutcome();
-    await settle(Math.round(1.2 * FPS));
-    trigger('sting', g.score >= 60 ? 'success' : g.score >= 35 ? 'partial' : 0.1);
-    rec.speed = 1.75;
-    await shot('verdict', 7.0, (t) => {
-      if (t > 5.2) rec.speed = 1;
-      setBlack(t < 0.4 ? 1 - ease(t / 0.4) : t > 6.4 ? (t - 6.4) / 0.6 : 0);
+    await settle(Math.round(1.0 * FPS));
+    trigger('sting', g.score >= 50 ? 'success' : g.score >= 35 ? 'partial' : 0.1);
+    rec.speed = 3.2;
+    const scr = document.getElementById('screen-outcome');
+    let zoomFrom = null;
+    await shot('verdict', 6.0, (t) => {
+      const cap = scr?.querySelector('.caption');
+      const shown = cap && cap.style.display !== 'none';
+      if (shown && rec.speed > 1) rec.speed = 1;
+      if (shown && zoomFrom === null) zoomFrom = t;
+      setBlack(t < 0.3 ? 1 - ease(t / 0.3) : t > 5.5 ? (t - 5.5) / 0.5 : 0);
+      if (scr && cap && zoomFrom !== null) {
+        // Bring the verdict card to the middle of the frame and close in on it.
+        scr.style.transform = '';
+        const r = cap.getBoundingClientRect();
+        const k = ease((t - zoomFrom - 0.4) / 1.3);
+        const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+        scr.style.transformOrigin = `${cx}px ${cy}px`;
+        scr.style.transform = `translate(${(960 - cx) * k}px, ${(540 - cy) * k}px) scale(${lerp(1, 1.5, k)})`;
+      }
     });
+    if (scr) scr.style.transform = '';
     rec.speed = 1;
   });
 
@@ -409,25 +434,26 @@
     clearText();
     g.ui.setVisible(false);
     const h = document.createElement('div'); h.className = 'title'; h.textContent = 'NOTIONAL';
-    const a = document.createElement('div'); a.className = 'line'; a.style.fontSize = '38px';
-    const b = document.createElement('div'); b.className = 'small'; b.textContent = 'Play in your browser';
+    const a = document.createElement('div'); a.className = 'line'; a.style.fontSize = '40px';
+    const b = document.createElement('div'); b.className = 'small'; b.textContent = 'Play free in your browser';
     card.append(h, a, b);
-    const ta = typer(a, 'One night to fake an army.', 0.9, 24);
-    await shot('end', 5.6, (t) => {
+    const ta = typer(a, 'One night to fake an army.', 0.7, 26);
+    await shot('end', 4.8, (t) => {
       setBlack(1);
-      h.style.opacity = String(ease(t / 0.8));
+      h.style.opacity = String(ease(t / 0.7));
       ta(t);
-      b.style.opacity = String(ease((t - 2.4) / 0.8));
-      card.style.opacity = String(1 - ease((t - 5.0) / 0.6));
+      b.style.opacity = String(ease((t - 2.0) / 0.7));
     });
   });
 
   // ------------------------------------------------------------------------------------------- running
+  rec.shots = shots;
+  rec.api = { N, g, P, V, L, F, add, shot, settle, waitFor, stage, heap, ofType, around, clearAngle, dolly, lerp, lerp3, ease, clamp, fade, typer, setBlack, clearText, trigger, card, caption, watchbox, black };
   rec.main = async () => {
     try {
-      await stage();
+      await (rec.stage ?? stage)();
       await settle(30);
-      for (const s of shots) {
+      for (const s of rec.shots) {
         if (ONLY && !ONLY.has(s.name)) continue;
         await s.fn();
       }
@@ -437,7 +463,7 @@
     }
     rec.done = true;
   };
-  rec.info = () => ({ starts: rec.starts, frames: rec.frame, fps: FPS, score: g.score, summary: g.summary?.(), staged: rec.staged, triggers: rec.log.triggers.length, error: rec.error });
+  rec.info = () => ({ focus: rec.focus, dozer: rec.dozerInfo, scout: rec.scout, posterFrame: rec.posterFrame, starts: rec.starts, frames: rec.frame, fps: FPS, score: g.score, summary: g.summary?.(), staged: rec.staged, triggers: rec.log.triggers.length, error: rec.error });
 
   // ----------------------------------------------------------------------------------- the soundtrack
   rec.renderAudio = async (tail = 1.5) => {
