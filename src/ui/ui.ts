@@ -17,6 +17,7 @@ import type { Interpretation } from '../photo/interpreter';
 import type { PhotoResult } from '../photo/recon';
 import { GreasePencil } from '../photo/greasepencil';
 import { RECON_ALTITUDE } from '../photo/recon';
+import { showHowTo, howToSeen } from './howto';
 import type { AudioEngine } from '../audio/audio';
 
 export interface LessonNote {
@@ -274,7 +275,9 @@ export class UI {
     this.modal.classList.add('on');
   }
 
-  showHelp(first: boolean) {
+  showHelp(first: boolean, full = false) {
+    if (first && howToSeen()) return this.cb.onHelpSeen();
+    if (!full) return showHowTo(this.help, { first, onClose: () => this.cb.onHelpSeen(), onLesson: first ? undefined : () => this.cb.onReplayLesson(), onAllKeys: () => this.showHelp(first, true) });
     const clip = el('div', 'clipboard');
     const paper = el('div', 'paper');
     add(paper, el('h2', '', 'HOW TO PLAY'), el('div', 'rule thick'));
@@ -383,6 +386,7 @@ export class UI {
     s.classList.add('on');
     this.watch.set(mission.start, mission.dawn);
     requestAnimationFrame(() => drawFieldMap(canvas, layout, mission));
+    if (!howToSeen()) this.showHelp(true);
   }
 
   // ============================================================================================ night HUD
