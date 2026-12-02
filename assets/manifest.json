@@ -1,0 +1,39 @@
+{
+  "entities": {
+    "rubber": {
+      "source": "https://polyhaven.com/a/fabric_leather_02",
+      "licence": "CC0",
+      "files": { "diff": "assets/entities/fabric_leather_02/diff.jpg", "nor": "assets/entities/fabric_leather_02/nor_gl.jpg", "arm": "assets/entities/fabric_leather_02/arm.jpg" },
+      "use": "rubberised fabric skin of the inflatable decoys (fine creases, coating grain)",
+      "fallback": "procedural skin in src/entities/decoys.ts (panel seams, mottle, noise creases)"
+    },
+    "canvas": {
+      "source": "https://polyhaven.com/a/rough_linen",
+      "licence": "CC0",
+      "files": { "diff": "assets/entities/rough_linen/diff.jpg", "nor": "assets/entities/rough_linen/nor_gl.jpg", "arm": "assets/entities/rough_linen/arm.jpg" },
+      "use": "canvas: truck tilt, stowage rolls, latrine screens, laundry",
+      "fallback": "vertex colour with procedural tone noise"
+    },
+    "wool": {
+      "source": "https://polyhaven.com/a/caban",
+      "licence": "CC0",
+      "files": { "diff": "assets/entities/caban/diff.jpg", "nor": "assets/entities/caban/nor_gl.jpg", "arm": "assets/entities/caban/arm.jpg" },
+      "use": "soldiers' wool field jackets and trousers",
+      "fallback": "flat uniform tint with per-man shade variation"
+    },
+    "paint": {
+      "source": "https://polyhaven.com/a/green_metal_rust",
+      "licence": "CC0",
+      "files": { "diff": "assets/entities/green_metal_rust/diff.jpg", "nor": "assets/entities/green_metal_rust/nor_gl.jpg", "arm": "assets/entities/green_metal_rust/arm.jpg" },
+      "use": "worn olive drab paint on the real vehicles (bulldozer, sound truck), fuel drums",
+      "fallback": "procedural wear and dust in createVehicleMaterial"
+    },
+    "wood": {
+      "source": "https://polyhaven.com/a/weathered_planks",
+      "licence": "CC0",
+      "files": { "diff": "assets/entities/weathered_planks/diff.jpg", "nor": "assets/entities/weathered_planks/nor_gl.jpg", "arm": "assets/entities/weathered_planks/arm.jpg" },
+      "use": "rough boards and poles: latrine screen, laundry poles, campfire tripod",
+      "fallback": "vertex colour with procedural tone noise"
+    }
+  }
+}

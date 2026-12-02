@@ -15,6 +15,7 @@ import {
 import { MeshBuilder, MAT } from '../world/buildings';
 import { lin } from '../lib/core.js';
 import { SoftShape } from './soft';
+import { surface, tri, triNormal, detail } from './textures';
 import type { ToolId } from '../sim/missions';
 
 const OD = lin(0x4b5331);
@@ -24,7 +25,7 @@ const WHEEL = lin(0x242520);
 const CANVAS = lin(0x5e6043);
 const GLASS = lin(0x0c1118);
 const STEEL = lin(0x30312e);
-const YELLOW = lin(0x8f7a34);
+const YELLOW = lin(0x4d5434);
 
 // Rubberised fabric, dyed olive drab: a touch lighter and greener than steel paint, and never quite even.
 const R_OD = lin(0x535838);
@@ -172,7 +173,7 @@ export function buildHowitzer(): THREE.BufferGeometry {
     s.wheel([sx * 0.99, 0.5, 0.2], 0.24, 0.12, 0.04, { color: R_OD_DARK, blend: 0.02 });
     // Split trails opened out, each ending in a spade dug in.
     s.capsule([sx * 0.22, 0.58, 0.0], [sx * 1.05, 0.14, -3.05], 0.12, { color: R_OD, blend: 0.05 }, 0.09);
-    s.box([sx * 1.1, 0.18, -3.15], [0.42, 0.34, 0.12], 0.04, { color: R_OD_DARK, blend: 0.04 }, -sx * 0.3);
+    s.box([sx * 1.04, 0.2, -3.02], [0.42, 0.36, 0.12], 0.04, { color: R_OD_DARK, blend: 0.04 }, -sx * 0.3);
     // Shield panels angled back on each side of the barrel.
     s.box([sx * 0.64, 1.08, 0.62], [0.78, 1.12, 0.12], 0.04, { color: R_OD, blend: 0.03 }, sx * 0.18, -0.08);
   }
@@ -285,7 +286,7 @@ export function buildDozer(): THREE.BufferGeometry {
     // Push arms out to the blade.
     b.beam([sx * 0.98, 0.42, 0.5], [sx * 1.02, 0.42, 2.1], 0.1, 0.14, YELLOW, MAT.wall);
   }
-  b.box(0, 0.72, 0, 1.08, 0.42, 3.0, lin(0x7a682c), MAT.wall);
+  b.box(0, 0.72, 0, 1.08, 0.42, 3.0, lin(0x434a2e), MAT.wall);
   b.loft([{ z: 0.15, hw: 0.46, y0: 0.92, y1: 1.66 }, { z: 1.55, hw: 0.43, y0: 0.92, y1: 1.56 }], YELLOW, MAT.wall);
   b.box(0, 1.25, 1.57, 0.74, 0.5, 0.04, TRACK, MAT.metal);
   b.cylinder(0.24, 1.62, 0.85, 0.06, 0.75, 6, STEEL, MAT.metal);
@@ -293,13 +294,13 @@ export function buildDozer(): THREE.BufferGeometry {
   // The driver's seat and levers, out in the open.
   b.box(0, 1.22, -0.78, 0.52, 0.12, 0.5, lin(0x3a3226), MAT.wood);
   b.box(0, 1.5, -1.02, 0.52, 0.5, 0.1, lin(0x3a3226), MAT.wood);
-  b.box(0, 0.98, -0.75, 0.9, 0.1, 1.1, lin(0x7a682c), MAT.wall);
+  b.box(0, 0.98, -0.75, 0.9, 0.1, 1.1, lin(0x434a2e), MAT.wall);
   for (const sx of [-1, 1]) b.box(sx * 0.22, 1.45, -0.4, 0.04, 0.75, 0.04, STEEL, MAT.metal);
   // The blade: a curved plate with wings, and the ram that lifts it.
-  b.box(0, 0.5, 2.2, 2.4, 0.85, 0.1, lin(0x9a8640), MAT.metal);
-  b.box(0, 0.98, 2.12, 2.4, 0.14, 0.24, lin(0x9a8640), MAT.metal);
+  b.box(0, 0.5, 2.2, 2.4, 0.85, 0.1, lin(0x515639), MAT.metal);
+  b.box(0, 0.98, 2.12, 2.4, 0.14, 0.24, lin(0x515639), MAT.metal);
   b.box(0, 0.1, 2.3, 2.4, 0.1, 0.26, STEEL, MAT.metal);
-  for (const sx of [-1, 1]) b.box(sx * 1.2, 0.55, 2.32, 0.06, 0.9, 0.36, lin(0x9a8640), MAT.metal);
+  for (const sx of [-1, 1]) b.box(sx * 1.2, 0.55, 2.32, 0.06, 0.9, 0.36, lin(0x515639), MAT.metal);
   b.beam([0, 1.5, 1.3], [0, 0.75, 2.05], 0.12, 0.12, STEEL, MAT.metal);
   return b.build();
 }
@@ -352,11 +353,13 @@ export function createDecoyMaterial() {
   const lag = h.mul(0.5);
   const fill = smoothstep(lag, lag.add(0.5), s);
   const droopAmt = select(part.greaterThan(0.5).and(part.lessThan(2.5)), part.sub(1), float(0));
-  const heapN = mx_noise_float(vec3(p.x.mul(1.4), p.z.mul(0.2), p.z.mul(1.4)));
+  const heapN = mx_noise_float(vec3(p.x.mul(0.9), p.y.mul(0.7), p.z.mul(0.9)));
+  const heapF = mx_noise_vec3(vec3(p.x.mul(0.5), p.y.mul(0.9), p.z.mul(0.5)));
   const shape = Fn(() => {
     // The heap: the skin lies spread out, folded over itself, a hand's depth of rubber.
-    const heapY = heapN.mul(0.5).add(0.5).mul(0.14).add(0.03).add(h.mul(0.08));
-    const heap = vec3(p.x.mul(0.86).add(sin(p.z.mul(2.3).add(p.y.mul(3.0))).mul(0.07)), heapY, p.z.mul(0.93).add(sin(p.x.mul(3.1)).mul(0.05)));
+    const ridge = float(1).sub(abs(heapN)).pow(3);
+    const heapY = ridge.mul(0.26).add(0.035).add(h.mul(0.07));
+    const heap = vec3(p.x.mul(0.78).add(heapF.x.mul(0.3)), heapY, p.z.mul(0.9).add(heapF.z.mul(0.3)));
     const f = fill.mul(fill).mul(float(3).sub(fill.mul(2)));
     const q = mix(heap, p, f).toVar();
     // Sagging: the top comes down most and lists to one side, the middle bulges, the barrel hangs.
@@ -403,27 +406,41 @@ export function createDecoyMaterial() {
     .mul(float(1).sub(crease.mul(0.3)))
     .mul(mix(float(1), float(0.72), grime))
     .mul(mix(float(1), float(0.86), g.mul(h)));
-  m.colorNode = mix(skin, vec3(0.42, 0.41, 0.34), markWorn.mul(float(1).sub(grime.mul(0.5))));
+  // The photographed coating: fine creases, grain and the odd scuff, scaled so a crease is a few centimetres.
+  const rub = surface('rubber');
+  const arm = tri(rub.arm, p, n, 0.9);
+  const grain = mix(float(1), detail(rub.diff, p, n, 0.9).clamp(0.6, 1.4), rub.ready.mul(0.55));
+  const ao = mix(float(1), arm.r, rub.ready.mul(0.7));
+  m.colorNode = mix(skin.mul(grain).mul(ao), vec3(0.42, 0.41, 0.34), markWorn.mul(float(1).sub(grime.mul(0.5))));
   // Taut rubber has a soft sheen; slack, wrinkled or muddy skin goes matte.
-  m.roughnessNode = float(0.56).add(fill.oneMinus().mul(0.2)).add(g.mul(0.12)).add(grime.mul(0.25)).add(seam.mul(0.2)).sub(tape.mul(0.06)).add(markWorn.mul(0.12)).clamp(0.3, 1);
+  m.roughnessNode = mix(float(0.56), arm.g.mul(0.55).add(0.3), rub.ready.mul(0.6)).add(fill.oneMinus().mul(0.2)).add(g.mul(0.12)).add(grime.mul(0.25)).add(seam.mul(0.2)).sub(tape.mul(0.06)).add(markWorn.mul(0.12)).clamp(0.3, 1);
   // Shading: the heap faces the sky; the skin carries fine creases everywhere, deep ones when slack.
   const crumple = mx_noise_vec3(p.mul(vec3(3.1, 4.2, 2.3))).mul(fill.oneMinus().mul(0.9).add(0.1).add(g.mul(0.55)).add(crease.mul(0.35)));
   const weave = mx_noise_vec3(p.mul(38)).mul(0.035);
   const seamBend = vec3(0, 0, 0).add(n.mul(-0.4).mul(seam));
   const nn = normalize(mix(vec3(0, 1, 0), n, fill.mul(0.85).add(0.15)).add(crumple).add(weave).add(seamBend));
-  m.normalNode = transformNormalToView(nn);
+  m.normalNode = transformNormalToView(triNormal(rub.nor, p, nn, 0.9, rub.ready.mul(0.9)));
   return m;
 }
 
+/** Paint and canvas for the unit's real vehicles: worn olive drab over steel, chipped at the edges, mud below. */
 export function createVehicleMaterial() {
   const m = new THREE.MeshStandardNodeMaterial({ roughness: 0.7, metalness: 0 });
   const mat = attribute('aMat', 'float');
   const p = positionGeometry;
-  const dust = smoothstep(1.1, 0.0, p.y).mul(0.35);
-  const wear = hash(floor(p.x.mul(3.1)).add(floor(p.y.mul(4.3)).mul(17)).add(floor(p.z.mul(2.7)).mul(31))).mul(0.14).add(0.93);
-  m.colorNode = vertexColor().rgb.mul(wear).mul(float(1).sub(dust.mul(0.45)));
-  m.roughnessNode = select(mat.greaterThan(4.5), float(0.55), float(0.68));
-  m.metalnessNode = select(mat.greaterThan(4.5), float(0.5), float(0.05));
+  const n = normalGeometry;
+  const paint = surface('paint');
+  const steel = mat.greaterThan(4.5);
+  const glass = mat.greaterThan(2.5).and(mat.lessThan(3.5));
+  const arm = tri(paint.arm, p, n, 0.6);
+  const grain = mix(float(1), detail(paint.diff, p, n, 0.6).clamp(0.5, 1.6), paint.ready.mul(0.7));
+  const mud = smoothstep(0.9, 0.05, p.y).mul(mx_noise_float(p.mul(2.5)).mul(0.5).add(0.6)).clamp(0, 1);
+  const wear = hash(floor(p.x.mul(3.1)).add(floor(p.y.mul(4.3)).mul(17)).add(floor(p.z.mul(2.7)).mul(31))).mul(0.1).add(0.95);
+  const base = vertexColor().rgb.mul(wear).mul(select(glass, float(1), grain));
+  m.colorNode = mix(base, vec3(0.075, 0.06, 0.042), mud.mul(0.75));
+  m.roughnessNode = select(glass, float(0.15), mix(float(0.68), arm.g.mul(0.5).add(0.35), paint.ready)).add(mud.mul(0.25)).clamp(0, 1);
+  m.metalnessNode = select(steel, float(0.55), float(0.0)).mul(float(1).sub(mud));
+  m.normalNode = transformNormalToView(triNormal(paint.nor, p, n, 0.6, select(glass, float(0), paint.ready.mul(0.8))));
   return m;
 }
 

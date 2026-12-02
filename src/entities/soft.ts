@@ -333,7 +333,7 @@ export class SoftShape {
       mat[v] = p.o.mat; part[v] = p.o.part; crease[v] = info.crease;
       const dc = p.o.decal;
       if (dc) {
-        const n = dc.axis === 'x' ? Math.abs(nor[v * 3]) : nor[v * 3 + 1];
+        const n = dc.axis === 'x' ? nor[v * 3] * Math.sign(x) : nor[v * 3 + 1];
         if (n > 0.55) {
           const u = dc.axis === 'x' ? (z - dc.c[2]) / dc.size : (x - dc.c[0]) / dc.size;
           const w = dc.axis === 'x' ? (y - dc.c[1]) / dc.size : -(z - dc.c[2]) / dc.size;
