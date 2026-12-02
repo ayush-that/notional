@@ -18,6 +18,8 @@ const every = Number(arg('every', 1));
 const only = arg('only', '') ? arg('only').split(',') : null;
 const url = arg('url', 'http://127.0.0.1:5190/');
 const out = arg('out', '/tmp/notional-trailer');
+const extra = arg('extra', '');
+const noaudio = process.argv.includes('--noaudio');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function up() { try { return (await fetch(url)).ok; } catch { return false; } }
@@ -57,6 +59,7 @@ try {
   await tab.evaluate('document.fonts.ready.then(() => document.fonts.size)');
   await tab.evaluate(`window.__recOpts = ${JSON.stringify({ fps, mission, only })}; __vt.enable(); 0`);
   await tab.evaluate(fs.readFileSync(path.join(here, 'director.js'), 'utf8'));
+  if (extra) await tab.evaluate(fs.readFileSync(path.resolve(extra), 'utf8'));
   await tab.evaluate('void __rec.main(); 0');
 
   const t0 = Date.now();
@@ -79,13 +82,22 @@ try {
   log('done', JSON.stringify({ frames: info.frames, score: info.score, error: info.error }));
   if (info.error) throw new Error(info.error);
 
-  const audio = await tab.evaluate('__rec.renderAudio()');
-  log('audio', JSON.stringify(audio));
-  const parts = [];
-  for (let i = 0; i * (1 << 20) < audio.bytes; i++) parts.push(Buffer.from(await tab.evaluate(`__rec.wavChunk(${i})`), 'base64'));
-  fs.writeFileSync(path.join(out, 'audio.wav'), Buffer.concat(parts));
-  fs.writeFileSync(path.join(out, 'info.json'), JSON.stringify({ ...info, every, fps: fps / every, mission, audio }, null, 2));
+  if (noaudio) { fs.writeFileSync(path.join(out, 'info.json'), JSON.stringify({ ...info, every, fps: fps / every, mission }, null, 2)); log(`wrote ${kept} frames to ${out}`); }
+  else {
+    const audio = await tab.evaluate('__rec.renderAudio()');
+    log('audio', JSON.stringify(audio));
+    const parts = [];
+    for (let i = 0; i * (1 << 20) < audio.bytes; i++) parts.push(Buffer.from(await tab.evaluate(`__rec.wavChunk(${i})`), 'base64'));
+    fs.writeFileSync(path.join(out, 'audio.wav'), Buffer.concat(parts));
+    await tab.evaluate(fs.readFileSync(path.join(here, 'music.js'), 'utf8'));
+    const music = await tab.evaluate('__rec.renderMusic()');
+    log('music', JSON.stringify(music));
+    const mparts = [];
+    for (let i = 0; i * (1 << 20) < music.bytes; i++) mparts.push(Buffer.from(await tab.evaluate(`__rec.wavChunk(${i})`), 'base64'));
+    fs.writeFileSync(path.join(out, 'music.wav'), Buffer.concat(mparts));
+    fs.writeFileSync(path.join(out, 'info.json'), JSON.stringify({ ...info, every, fps: fps / every, mission, audio }, null, 2));
   log(`wrote ${kept} frames and audio to ${out}`);
+  }
 } finally {
   await cleanup();
 }
