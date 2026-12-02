@@ -20,16 +20,43 @@ export class Wristwatch {
   constructor() {
     this.el = el('div', 'watch');
     const root = svg('svg', { viewBox: '0 0 200 220' });
-    // Webbing strap.
-    for (const y of [0, 178]) {
-      root.append(svg('rect', { x: 72, y, width: 56, height: 42, rx: 3, fill: '#3a3e2a' }));
-      root.append(svg('rect', { x: 72, y: y + 4, width: 56, height: 2, fill: '#2a2d1e' }));
-      root.append(svg('rect', { x: 72, y: y + 34, width: 56, height: 2, fill: '#2a2d1e' }));
+    const defs = svg('defs', {});
+    const grad = (id: string, stops: [number, string][], radial = false, attrs: Record<string, string | number> = {}) => {
+      const g = svg(radial ? 'radialGradient' : 'linearGradient', { id, ...attrs });
+      for (const [o, c] of stops) g.append(svg('stop', { offset: o, 'stop-color': c }));
+      defs.append(g);
+    };
+    grad('wcase', [[0, '#e1e3df'], [0.45, '#8f928d'], [1, '#4b4e4b']], false, { x1: 0, y1: 0, x2: 1, y2: 1 });
+    grad('wdial', [[0, '#22251f'], [1, '#0b0c0a']], true, { cx: 0.45, cy: 0.4, r: 0.65 });
+    grad('wstrap', [[0, '#2f3322'], [0.5, '#474c33'], [1, '#2f3322']], false, { x1: 0, y1: 0, x2: 1, y2: 0 });
+    root.append(defs);
+    // Webbing strap, with its weave, stitching and the holes worn by the buckle.
+    for (const y of [0, 172]) {
+      root.append(svg('rect', { x: 71, y, width: 58, height: 48, rx: 3, fill: 'url(#wstrap)' }));
+      for (let k = 0; k < 12; k++) root.append(svg('line', { x1: 71, y1: y + 2 + k * 4, x2: 129, y2: y + 2 + k * 4, stroke: '#23261a', 'stroke-width': 0.6, opacity: 0.6 }));
+      root.append(svg('line', { x1: 75, y1: y, x2: 75, y2: y + 48, stroke: '#6b6f4f', 'stroke-width': 0.8, 'stroke-dasharray': '2 2' }));
+      root.append(svg('line', { x1: 125, y1: y, x2: 125, y2: y + 48, stroke: '#6b6f4f', 'stroke-width': 0.8, 'stroke-dasharray': '2 2' }));
     }
-    root.append(svg('rect', { x: 174, y: 91, width: 12, height: 18, rx: 2, fill: '#7d807c' }));
-    root.append(svg('circle', { cx: 100, cy: 100, r: 76, fill: '#8b8e8a' }));
-    root.append(svg('circle', { cx: 100, cy: 100, r: 72, fill: '#5c5f5c' }));
-    root.append(svg('circle', { cx: 100, cy: 100, r: 65, fill: '#121411' }));
+    for (const y of [190, 204]) root.append(svg('ellipse', { cx: 100, cy: y, rx: 2.6, ry: 2, fill: '#15170f' }));
+    // Lugs and the winding crown.
+    for (const [x, y] of [[66, 38], [122, 38], [66, 150], [122, 150]]) root.append(svg('rect', { x, y, width: 12, height: 12, rx: 3, fill: 'url(#wcase)' }));
+    root.append(svg('rect', { x: 174, y: 91, width: 13, height: 18, rx: 2.5, fill: 'url(#wcase)' }));
+    for (let k = 0; k < 5; k++) root.append(svg('line', { x1: 177 + k * 2.2, y1: 92, x2: 177 + k * 2.2, y2: 108, stroke: '#3c3e3c', 'stroke-width': 0.7 }));
+    root.append(svg('circle', { cx: 100, cy: 100, r: 77, fill: 'url(#wcase)' }));
+    root.append(svg('circle', { cx: 100, cy: 100, r: 72.5, fill: '#5c5f5c' }));
+    // Bezel knurling.
+    for (let i = 0; i < 120; i++) {
+      const a = (i / 120) * Math.PI * 2;
+      root.append(svg('line', { x1: 100 + Math.sin(a) * 76, y1: 100 - Math.cos(a) * 76, x2: 100 + Math.sin(a) * 73, y2: 100 - Math.cos(a) * 73, stroke: '#3f423f', 'stroke-width': 1 }));
+    }
+    root.append(svg('circle', { cx: 100, cy: 100, r: 66, fill: 'url(#wdial)', stroke: '#2e302d', 'stroke-width': 1.5 }));
+    // The inner 24-hour track, small and red, as on the service dial.
+    for (let hh = 13; hh <= 24; hh++) {
+      const a = ((hh - 12) / 12) * Math.PI * 2;
+      const t = svg('text', { x: 100 + Math.sin(a) * 31, y: 100 - Math.cos(a) * 31 + 2.6, 'text-anchor': 'middle', 'font-size': 7, 'font-family': 'Courier Prime, Courier New, monospace', fill: '#b5483a' });
+      t.textContent = String(hh);
+      root.append(t);
+    }
     // Minute track and hour numerals, luminous.
     const lume = svg('g', { class: 'lume' });
     for (let i = 0; i < 60; i++) {
@@ -58,8 +85,9 @@ export class Wristwatch {
     hands.append(this.hour, this.minute);
     root.append(hands, this.second);
     root.append(svg('circle', { cx: 100, cy: 100, r: 4, fill: '#8b8e8a' }));
-    // Glass.
-    root.append(svg('ellipse', { cx: 82, cy: 74, rx: 46, ry: 30, fill: '#ffffff', opacity: 0.05, transform: 'rotate(-24 82 74)' }));
+    // Glass: a soft reflection of the sky and a hard little highlight.
+    root.append(svg('ellipse', { cx: 82, cy: 72, rx: 46, ry: 28, fill: '#ffffff', opacity: 0.07, transform: 'rotate(-28 82 72)' }));
+    root.append(svg('path', { d: 'M52 78 A50 50 0 0 1 96 46', stroke: '#ffffff', 'stroke-width': 2.2, fill: 'none', opacity: 0.16, 'stroke-linecap': 'round' }));
     this.note = el('div', 'watch-note');
     add(this.el, root, this.note);
   }

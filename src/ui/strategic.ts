@@ -60,7 +60,31 @@ const ALLIED: [string, number, number, 'a' | 'i'][] = [
 ];
 
 const TYPE = '"Courier Prime", "Courier New", Courier, monospace';
-const HAND = '"Bradley Hand", "Segoe Print", "Marker Felt", "Comic Sans MS", cursive';
+const HAND = 'Caveat, "Bradley Hand", "Segoe Print", "Marker Felt", cursive';
+const STENCIL = '"Stardos Stencil", Impact, "Arial Narrow Bold", sans-serif';
+
+/** A sheet of map paper: warm stock with fibre and the odd foxing spot, made once and reused. */
+let paperTile: HTMLCanvasElement | null = null;
+function paper(): HTMLCanvasElement {
+  if (paperTile) return paperTile;
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const g = c.getContext('2d')!;
+  const img = g.createImageData(256, 256);
+  for (let i = 0; i < 256 * 256; i++) {
+    const n = (Math.random() + Math.random() - 1) * 14;
+    img.data[i * 4] = 128 + n; img.data[i * 4 + 1] = 128 + n; img.data[i * 4 + 2] = 128 + n; img.data[i * 4 + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+  for (let k = 0; k < 40; k++) {
+    g.strokeStyle = `rgba(90,70,40,${0.05 + Math.random() * 0.06})`;
+    g.lineWidth = 0.6;
+    const x = Math.random() * 256, y = Math.random() * 256, a = Math.random() * Math.PI;
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * 12, y + Math.sin(a) * 12); g.stroke();
+  }
+  paperTile = c;
+  return c;
+}
 
 export class StrategicMap {
   private ctx: CanvasRenderingContext2D;
@@ -105,29 +129,29 @@ export class StrategicMap {
 
   private drawBase(c: CanvasRenderingContext2D) {
     const { w, h } = this;
-    // Sea.
-    c.fillStyle = '#b4c0bd';
+    // Sea: a cool wash with fine engraved ruling.
+    const sea = '#b7c3be';
+    c.fillStyle = sea;
     c.fillRect(0, 0, w, h);
-    c.strokeStyle = 'rgba(70, 90, 96, 0.22)';
-    c.lineWidth = 1;
-    for (let y = 14; y < h; y += 26) {
-      c.beginPath();
-      for (let x = 0; x <= w; x += 14) c.lineTo(x, y + Math.sin(x * 0.05 + y) * 1.6);
-      c.stroke();
-    }
-    // Land, with a darker lip along the shore.
+    c.strokeStyle = 'rgba(60, 84, 92, 0.16)';
+    c.lineWidth = 0.7;
+    for (let y = 3; y < h; y += 5) { c.beginPath(); c.moveTo(0, y); c.lineTo(w, y); c.stroke(); }
     const land = () => {
       c.beginPath();
-      COAST.forEach(([lon, lat], i) => (i ? c.lineTo(this.X(lon), this.Y(lat)) : c.moveTo(this.X(lon), this.Y(lat))));
-      c.closePath();
+      this.smooth(c, COAST, true);
       for (const [lon, lat, rx, ry] of ISLANDS) {
         c.moveTo(this.X(lon) + rx * this.k * 0.656, this.Y(lat));
         c.ellipse(this.X(lon), this.Y(lat), rx * this.k * 0.656, ry * this.k, 0, 0, Math.PI * 2);
       }
     };
     c.lineJoin = 'round';
-    land(); c.strokeStyle = 'rgba(60, 54, 40, 0.55)'; c.lineWidth = 7; c.stroke();
-    land(); c.fillStyle = '#d8ccae'; c.fill();
+    // Water-lining: the coast echoed out to sea in fading rings, as on a printed staff map.
+    for (let i = 7; i >= 1; i--) {
+      land(); c.strokeStyle = `rgba(52, 76, 86, ${0.32 - i * 0.035})`; c.lineWidth = i * 7; c.stroke();
+      land(); c.strokeStyle = sea; c.lineWidth = i * 7 - 1.4; c.stroke();
+    }
+    land(); c.fillStyle = '#ddd1b2'; c.fill();
+    land(); c.strokeStyle = '#3a3428'; c.lineWidth = 1.6; c.stroke();
     // Graticule.
     c.strokeStyle = 'rgba(45, 74, 110, 0.18)'; c.lineWidth = 0.7;
     for (let lon = -5; lon <= 2; lon++) { c.beginPath(); c.moveTo(this.X(lon), 0); c.lineTo(this.X(lon), h); c.stroke(); }
@@ -136,7 +160,7 @@ export class StrategicMap {
     c.strokeStyle = '#6f8a94'; c.lineWidth = 1.8; c.lineCap = 'round';
     for (const r of RIVERS) {
       c.beginPath();
-      r.forEach(([lon, lat], i) => (i ? c.lineTo(this.X(lon), this.Y(lat)) : c.moveTo(this.X(lon), this.Y(lat))));
+      this.smooth(c, r);
       c.stroke();
     }
     c.fillStyle = '#6f8a94'; c.font = `italic 11px ${TYPE}`;
@@ -152,12 +176,34 @@ export class StrategicMap {
     this.labelRects = [];
     for (const [name, lon, lat, kind] of GERMAN) this.unit(c, name, this.X(lon), this.Y(lat), kind, '#a8382f', 0.9);
     for (const [name, lon, lat, kind] of ALLIED) this.unit(c, name, this.X(lon), this.Y(lat), kind, '#3a6591', 0.9);
-    // Title.
+    // Paper over everything: the tooth of the sheet and a soft darkening towards the edges.
+    c.save();
+    c.globalCompositeOperation = 'overlay';
+    c.globalAlpha = 0.5;
+    c.fillStyle = c.createPattern(paper(), 'repeat')!;
+    c.fillRect(0, 0, w, h);
+    c.restore();
+    const edge = c.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.4, w / 2, h / 2, Math.max(w, h) * 0.75);
+    edge.addColorStop(0, 'rgba(80,60,30,0)');
+    edge.addColorStop(1, 'rgba(80,60,30,0.28)');
+    c.fillStyle = edge;
+    c.fillRect(0, 0, w, h);
+    // Fold lines: the sheet has been folded in four to fit a map case.
+    c.strokeStyle = 'rgba(255,250,235,0.35)'; c.lineWidth = 1.2;
+    c.beginPath(); c.moveTo(w / 2 + 0.5, 0); c.lineTo(w / 2 + 0.5, h); c.moveTo(0, h / 2 + 0.5); c.lineTo(w, h / 2 + 0.5); c.stroke();
+    c.strokeStyle = 'rgba(60,45,25,0.18)';
+    c.beginPath(); c.moveTo(w / 2 - 0.8, 0); c.lineTo(w / 2 - 0.8, h); c.moveTo(0, h / 2 - 0.8); c.lineTo(w, h / 2 - 0.8); c.stroke();
+    // Title cartouche.
+    c.fillStyle = 'rgba(226, 216, 190, 0.92)';
+    c.fillRect(18, 16, 380, 66);
+    c.strokeStyle = '#2a251f'; c.lineWidth = 1.6; c.strokeRect(18, 16, 380, 66);
+    c.lineWidth = 0.7; c.strokeRect(22, 20, 372, 58);
     c.fillStyle = '#2a251f';
-    c.font = `22px Impact, Haettenschweiler, 'Arial Narrow Bold', sans-serif`;
-    c.fillText('NORMANDY AND BRITTANY', 26, 40);
+    c.font = `bold 23px ${STENCIL}`;
+    c.fillText('NORMANDY AND BRITTANY', 32, 46);
     c.font = `12px ${TYPE}`;
-    c.fillText('German and Allied dispositions, August 1944', 26, 58);
+    c.fillText('Situation map · German and Allied dispositions', 32, 64);
+    c.fillText('August 1944 · SECRET', 32, 76);
     // Scale: 100 km, or 20 when the map has closed in.
     const km = ((this.k > 500 ? 20 : 100) / 111.2) * this.k;
     c.lineWidth = 1.5; c.strokeStyle = '#2a251f';
@@ -166,6 +212,18 @@ export class StrategicMap {
   }
 
   private labelRects: [number, number, number, number][] = [];
+
+  /** A smooth line through the points, the way a draughtsman inks a coast. */
+  private smooth(c: CanvasRenderingContext2D, pts: LL[], close = false) {
+    const P = pts.map(([lon, lat]) => [this.X(lon), this.Y(lat)]);
+    c.moveTo(P[0][0], P[0][1]);
+    for (let i = 1; i < P.length - 1; i++) {
+      const mx = (P[i][0] + P[i + 1][0]) / 2, my = (P[i][1] + P[i + 1][1]) / 2;
+      c.quadraticCurveTo(P[i][0], P[i][1], mx, my);
+    }
+    c.lineTo(P[P.length - 1][0], P[P.length - 1][1]);
+    if (close) c.closePath();
+  }
 
   private unit(c: CanvasRenderingContext2D, name: string, x: number, y: number, kind: 'a' | 'i' | 'p', color: string, alpha: number, big = false) {
     const s = big ? 1.7 : 0.82;
@@ -195,20 +253,42 @@ export class StrategicMap {
     c.restore();
   }
 
+  /** A staff officer's arrow in coloured pencil: a sweeping curve that grows from its tail, with a broad head. */
   private arrow(c: CanvasRenderingContext2D, x0: number, y0: number, x1: number, y1: number, color: string, p: number, width: number, dash: number[] = []) {
     if (p <= 0) return;
-    const xe = x0 + (x1 - x0) * p, ye = y0 + (y1 - y0) * p;
-    const a = Math.atan2(y1 - y0, x1 - x0);
-    const head = 13;
+    width *= 1.7;
+    const len = Math.hypot(x1 - x0, y1 - y0);
+    const bend = 0.16;
+    const mx = (x0 + x1) / 2 + (y1 - y0) * bend, my = (y0 + y1) / 2 - (x1 - x0) * bend;
+    const at = (t: number): [number, number] => [(1 - t) * (1 - t) * x0 + 2 * (1 - t) * t * mx + t * t * x1, (1 - t) * (1 - t) * y0 + 2 * (1 - t) * t * my + t * t * y1];
+    const head = Math.max(16, width * 3.4);
+    const tEnd = p * Math.max(0, 1 - (head * 0.55) / Math.max(len, 1));
     c.save();
-    c.strokeStyle = color; c.fillStyle = color; c.lineWidth = width; c.lineCap = 'round';
+    c.strokeStyle = color; c.fillStyle = color; c.lineCap = 'round'; c.lineJoin = 'round';
     c.setLineDash(dash);
-    c.beginPath(); c.moveTo(x0, y0); c.lineTo(xe - Math.cos(a) * head * 0.6, ye - Math.sin(a) * head * 0.6); c.stroke();
+    // Two passes of the pencil, one a little off the other, so the line has body.
+    for (const [off, alpha, wmul] of [[0, 0.9, 1], [1.1, 0.45, 0.6]] as [number, number, number][]) {
+      c.globalAlpha = alpha;
+      c.lineWidth = width * wmul;
+      c.beginPath();
+      for (let i = 0; i <= 40; i++) {
+        const t = (i / 40) * tEnd;
+        const [x, y] = at(t);
+        const taper = 0.55 + 0.45 * Math.min(1, t * 4);
+        if (i === 0) c.moveTo(x + off, y + off); else { c.lineWidth = width * wmul * taper; c.lineTo(x + off, y + off); }
+      }
+      c.stroke();
+    }
     c.setLineDash([]);
+    c.globalAlpha = 0.92;
+    const [xe, ye] = at(p);
+    const [xb, yb] = at(Math.max(0, p - 0.02));
+    const a = Math.atan2(ye - yb, xe - xb);
     c.beginPath();
-    c.moveTo(xe, ye);
-    c.lineTo(xe - Math.cos(a - 0.38) * head, ye - Math.sin(a - 0.38) * head);
-    c.lineTo(xe - Math.cos(a + 0.38) * head, ye - Math.sin(a + 0.38) * head);
+    c.moveTo(xe + Math.cos(a) * 2, ye + Math.sin(a) * 2);
+    c.lineTo(xe - Math.cos(a - 0.42) * head, ye - Math.sin(a - 0.42) * head);
+    c.lineTo(xe - Math.cos(a) * head * 0.62, ye - Math.sin(a) * head * 0.62);
+    c.lineTo(xe - Math.cos(a + 0.42) * head, ye - Math.sin(a + 0.42) * head);
     c.closePath(); c.fill();
     c.restore();
   }
@@ -242,7 +322,7 @@ export class StrategicMap {
     const pa = ease((t - 4.0) / 2.0);
     this.arrow(c, ax, ay, rx, ry, '#2f5f93', pa, 5);
     if (pa > 0.9) {
-      c.font = `13px ${HAND}`; c.fillStyle = '#2f5f93';
+      c.font = `600 20px ${HAND}`; c.fillStyle = '#2f5f93';
       c.fillText(`${st.alliedName} attacks`, ax - 20, ay - 22);
     }
     // The lie.
@@ -256,7 +336,7 @@ export class StrategicMap {
       c.font = `bold 20px ${TYPE}`; c.fillStyle = '#a9302a'; c.textAlign = 'center';
       c.fillText('?', px, py + 7);
       c.textAlign = 'left';
-      c.font = `14px ${HAND}`;
+      c.font = `600 21px ${HAND}`;
       c.fillText('what they were led to expect', px + 34, py - 22);
     }
     // The German answer.

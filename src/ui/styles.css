@@ -190,18 +190,18 @@ h1, h2, h3 { margin: 0; font-weight: normal; }
 #screen-briefing .clipboard { flex: 1; min-height: 0; display: flex; flex-direction: column; transform: rotate(-0.6deg); }
 #screen-briefing .paper { flex: 1; min-height: 0; overflow: auto; font-size: clamp(12.5px, 1.02vw, 15.5px); line-height: 1.42; scrollbar-width: thin; scrollbar-color: rgba(42, 37, 31, 0.35) transparent; }
 #screen-briefing .clipboard > .paper::before, #screen-debrief .clipboard > .paper::before, .modal .clipboard > .paper::before, #help .clipboard > .paper::before {
-  content: 'C O N F I D E N T I A L';
+  content: 'Copy No. 3 of 12';
   display: block;
-  text-align: center;
+  text-align: right;
   font-family: var(--type);
   font-size: 11px;
-  letter-spacing: 0.1em;
-  color: var(--red);
-  margin: -12px 0 8px;
-  opacity: 0.8;
+  letter-spacing: 0.06em;
+  color: var(--ink-soft);
+  margin: -14px -12px 2px 0;
+  opacity: 0.85;
 }
-#help .clipboard > .paper::before { content: 'TRAINING CIRCULAR · NOT TO BE TAKEN FORWARD'; color: var(--ink-soft); }
-.modal .clipboard > .paper::before { content: 'R E S T R I C T E D'; }
+#help .clipboard > .paper::before { content: 'Training circular · not to be taken forward'; }
+.modal .clipboard > .paper::before { content: 'Restricted'; }
 .brief-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
 .brief-head .hq { font-size: 12px; letter-spacing: 0.14em; }
 .brief-head .op { font-family: var(--stencil); font-weight: 700; font-size: clamp(26px, 2.7vw, 42px); letter-spacing: 0.06em; line-height: 1; margin-top: 6px; text-transform: uppercase; }
@@ -223,7 +223,7 @@ h1, h2, h3 { margin: 0; font-weight: normal; }
   /* drawing pins */
   content: '';
   position: absolute;
-  top: 6px;
+  top: -5px;
   width: 13px;
   height: 13px;
   border-radius: 50%;
@@ -247,7 +247,7 @@ h1, h2, h3 { margin: 0; font-weight: normal; }
 .watch { width: 132px; flex: none; position: relative; }
 .watch svg { width: 100%; display: block; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.6)); }
 .watch .lume { filter: drop-shadow(0 0 2.5px rgba(190, 255, 200, 0.75)); }
-.watch-note { font-size: 11px; letter-spacing: 0.08em; text-align: center; margin-top: 2px; opacity: 0.8; }
+.watch-note { font-family: var(--mono); font-size: 11px; letter-spacing: 0.06em; text-align: center; margin-top: 2px; opacity: 0.85; color: #dfe6d2; text-shadow: 0 1px 2px #000; }
 
 /* ------------------------------------------------------------------ night HUD */
 #hud { position: absolute; inset: 0; display: none; }
