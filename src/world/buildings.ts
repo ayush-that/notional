@@ -642,12 +642,32 @@ export function createStructureMaterial(atmosphere: any) {
 }
 
 // ---------------------------------------------------------------------------------------------- build
-export function buildStructures(layout: Layout, atmosphere: any) {
+/** Where goods wagons stand on the sidings, and which kind each is. */
+export function wagonSlots(layout: Layout) {
+  const rng = new Rng(layout.spec.seed * 59 + 11);
+  const out: { x: number; y: number; z: number; rot: number; kind: 'box' | 'flat'; seed: number }[] = [];
+  for (const r of layout.rails.filter((r) => r.kind === 'siding')) {
+    const len = polylineLength(r.pts);
+    for (let s = 14 + rng.next() * 10; s < len - 60; s += 9.2 + rng.next() * 16) {
+      if (rng.chance(0.3)) continue;
+      const p = pointAt(r.pts, s);
+      out.push({ x: p.x, y: layout.heightAt(p.x, p.z), z: p.z, rot: -p.heading + Math.PI / 2, kind: rng.chance(0.6) ? 'box' : 'flat', seed: rng.int(0, 1e6) });
+    }
+  }
+  return out;
+}
+
+/**
+ * Everything procedural in one merged mesh. `skip` leaves out buildings (by index) and, optionally, the
+ * bridges and wagons, where real models stand instead.
+ */
+export function buildStructures(layout: Layout, atmosphere: any, skip: { buildings?: Set<number>; bridges?: boolean; wagons?: boolean } = {}) {
   const b = new MeshBuilder();
   const rng = new Rng(layout.spec.seed * 53 + 3);
   const L = layout;
 
-  for (const bd of L.buildings) {
+  for (const [i, bd] of L.buildings.entries()) {
+    if (skip.buildings?.has(i)) continue;
     // Sink the walls a little so nothing floats on sloping ground.
     b.frame(bd.x, bd.y - 0.5, bd.z, bd.rot);
     const h = bd.h + 0.5;
@@ -667,7 +687,7 @@ export function buildStructures(layout: Layout, atmosphere: any) {
     }
   }
 
-  if (L.river) {
+  if (L.river && !skip.bridges) {
     for (const br of L.bridges) {
       b.frame(br.x, 0, br.z, br.rot);
       bridge(b, br.length, br.width, L.river.level);
@@ -678,19 +698,12 @@ export function buildStructures(layout: Layout, atmosphere: any) {
     b.frame(0, 0, 0, 0);
     rails(b, L);
     // Rolling stock standing on the sidings.
-    const sidings = L.rails.filter((r) => r.kind === 'siding');
-    let n = 0;
-    for (const r of sidings) {
-      const len = polylineLength(r.pts);
-      for (let s = 14 + rng.next() * 10; s < len - 60; s += 9.2 + rng.next() * 16) {
-        if (rng.chance(0.3)) continue;
-        const p = pointAt(r.pts, s);
-        b.frame(p.x, L.heightAt(p.x, p.z) + 0.28, p.z, -p.heading + Math.PI / 2);
-        wagon(b, rng, rng.chance(0.6) ? 'box' : 'flat');
-        n++;
+    if (!skip.wagons) {
+      for (const w of wagonSlots(L)) {
+        b.frame(w.x, w.y + 0.28, w.z, w.rot);
+        wagon(b, new Rng(w.seed), w.kind);
       }
     }
-    void n;
   }
 
   // Telegraph poles along the made-up roads.
