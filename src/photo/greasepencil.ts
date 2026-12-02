@@ -97,7 +97,7 @@ export class GreasePencil {
     // Break the wax up over the grain of the print, then lay it down.
     lc.save();
     lc.globalCompositeOperation = 'destination-out';
-    lc.globalAlpha = 0.32;
+    lc.globalAlpha = 0.28;
     lc.fillStyle = this.tooth!;
     lc.fillRect(0, 0, this.layer.width, this.layer.height);
     lc.restore();
@@ -131,12 +131,12 @@ export class GreasePencil {
       first[tell.label] = i;
       const de = GERMAN[tell.label] ?? tell.label;
       const en = GERMAN[tell.label] ? tell.label : '';
-      ctx.font = `700 ${52 * s}px ${HAND}`;
+      ctx.font = `700 ${56 * s}px ${HAND}`;
       const w1 = ctx.measureText(de).width;
-      ctx.font = `500 ${38 * s}px ${HAND}`;
+      ctx.font = `600 ${42 * s}px ${HAND}`;
       const w2 = en ? ctx.measureText(en).width : 0;
       const dupes = tells.filter((t) => t.label === tell.label).length - 1;
-      const w = Math.max(w1, w2 + 14 * s) + (dupes ? 30 * s + Math.min(dupes, 9) * 13 * s : 0), h = (en ? 92 : 56) * s;
+      const w = Math.max(w1, w2 + 14 * s) + (dupes ? 30 * s + Math.min(dupes, 9) * 13 * s : 0), h = (en ? 100 : 60) * s;
       const gap = 34 * s;
       const cands: [number, number][] = [
         [at[0] + r + gap, at[1] - r * 0.55 - h], [at[0] + r + gap, at[1] + r * 0.35],
@@ -189,7 +189,7 @@ export class GreasePencil {
       const x0 = Math.cos(th) * rr * ex, y0 = Math.sin(th) * rr * ey;
       pts.push([cx + x0 * Math.cos(tilt) - y0 * Math.sin(tilt), cy + x0 * Math.sin(tilt) + y0 * Math.cos(tilt)]);
     }
-    if (pts.length > 1) this.stroke(pts, (severity > 0.75 ? 7.5 : 6) * s);
+    if (pts.length > 1) this.stroke(pts, (severity > 0.75 ? 9 : 7.5) * s);
     // A bad one gets gone round twice.
     if (severity > 0.75 && p > 0.6) {
       const k = (p - 0.6) / 0.4;
@@ -231,7 +231,7 @@ export class GreasePencil {
   /** Tally marks after the note: four strokes and a fifth across them. */
   private tallyMark(pl: Placement, n: number, p: number) {
     const s = this.scale, lc = this.lc;
-    lc.font = `700 ${52 * s}px ${HAND}`;
+    lc.font = `700 ${56 * s}px ${HAND}`;
     const x0 = pl.lx + lc.measureText(pl.de).width + 22 * s, y = pl.ly + 6 * s;
     for (let k = 1; k <= n; k++) {
       const q = k === n ? p : 1;
@@ -253,8 +253,8 @@ export class GreasePencil {
     lc.translate(pl.lx, pl.ly);
     lc.rotate(pl.tilt);
     // The pen moves across the line: reveal it from the left.
-    const lines: [string, string, number, number][] = [[pl.de, `700 ${52 * s}px ${HAND}`, 42 * s, 1]];
-    if (pl.en) lines.push([pl.en, `500 ${38 * s}px ${HAND}`, 80 * s, 0.85]);
+    const lines: [string, string, number, number][] = [[pl.de, `700 ${56 * s}px ${HAND}`, 46 * s, 1]];
+    if (pl.en) lines.push([pl.en, `600 ${42 * s}px ${HAND}`, 88 * s, 0.9]);
     const per = 1 / lines.length;
     lc.fillStyle = WAX;
     lc.textBaseline = 'alphabetic';
