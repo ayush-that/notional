@@ -44,7 +44,7 @@
 .howto-key .mouse { display: inline-flex; height: 34px; align-items: center; padding: 0 7px; }
 .howto-key .what { color: rgba(233, 229, 219, 0.82); }
 
-.howto-keys h2 { font-family: var(--ui); font-weight: 400; font-size: clamp(26px, 2.4vw, 36px); margin-bottom: 26px; }
+#help .howto-keys h2 { font-family: var(--ui); font-weight: 400; font-size: clamp(26px, 2.4vw, 36px); margin-bottom: 26px; }
 .howto-keys .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 48px; }
 .howto-keys .grid .caps { min-width: 190px; justify-content: flex-end; }
 .howto-keys .more { display: flex; gap: 32px; margin-top: 34px; }
