@@ -346,6 +346,7 @@ export class Game {
       shot: false,
       shotAt: 0,
     };
+    this.audio.flyover(DAWN_SECONDS);
   }
 
   /** Cuts the flight short: the camera goes straight to the plane's and the shutter fires. */
@@ -353,6 +354,7 @@ export class Game {
     if (this.phase === 'dawn' && this.cine && !this.cine.shot) {
       this.cine.t = DAWN_SECONDS;
       this.clock.minutes = this.mission.dawn;
+      this.audio.flyover(0.8);
     }
   }
 
@@ -384,6 +386,7 @@ export class Game {
     if (this.phase !== 'analysis') return;
     this.phase = 'outcome';
     this.phaseTime = 0;
+    this.audio.sting(this.result!.deception);
     this.ui.setLesson(null);
     void this.ui.showOutcome(this.mission, this.result!).then(() => this.enterDebrief());
   }
@@ -808,9 +811,10 @@ export class Game {
     this.audio.update(dt, {
       night, dawn, wind: this.night.gust * (0.4 + this.mission.weather.wind),
       x: cam.x, z: cam.z, yaw,
+      height: cam.y - this.world.heightAt(cam.x, cam.z),
       hiss: this.night.placed.filter((p) => p.status === 'inflating').map((p) => ({ x: p.x, z: p.z })),
-      fires: [],
-      dozer: { x: this.night.dozer.x, z: this.night.dozer.z, running: this.night.dozer.state !== 'idle' && Math.abs(this.night.dozer.speed) + (this.night.dozer.state === 'auto' ? 1 : 0) > 0, mounted: this.mounted },
+      fires: this.night.placed.filter((p) => p.type === 'campfire').map((p) => ({ x: p.x, z: p.z })),
+      dozer: { x: this.night.dozer.x, z: this.night.dozer.z, running: this.night.dozer.state !== 'idle' && Math.abs(this.night.dozer.speed) + (this.night.dozer.state === 'auto' ? 1 : 0) > 0, mounted: this.mounted, speed: this.night.dozer.speed },
       trucks: this.night.placed.filter((p) => p.type === 'soundtruck' && p.active).map((p) => ({ x: p.x, z: p.z })),
       water: L.river ? clamp(1 - Math.hypot(L.river.pts[0][0] - cam.x, 0) / 80, 0, 1) : 0,
       field: inField ? 1 : 0.25,
