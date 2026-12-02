@@ -4,10 +4,19 @@ import type { Layout } from '../world/layout';
 import type { MissionDef } from '../sim/missions';
 import { clockText } from './dom';
 
-const HAND = '"Bradley Hand", "Segoe Print", "Marker Felt", "Comic Sans MS", cursive';
+const HAND = 'Caveat, "Bradley Hand", "Segoe Print", "Marker Felt", cursive';
 const TYPE = '"Courier Prime", "Courier New", Courier, monospace';
 
+let fontTried = false;
+
 export function drawFieldMap(canvas: HTMLCanvasElement, layout: Layout, mission: MissionDef) {
+  // Draw again once the handwriting font has arrived, if it had not yet.
+  if (!fontTried && document.fonts && !document.fonts.check(`700 22px ${HAND}`)) {
+    fontTried = true;
+    void Promise.all([document.fonts.load(`700 22px ${HAND}`), document.fonts.load(`10px ${TYPE}`)]).then(() => {
+      if (canvas.isConnected) drawFieldMap(canvas, layout, mission);
+    });
+  }
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   const w = canvas.clientWidth || 600, h = canvas.clientHeight || 500;
   canvas.width = Math.round(w * dpr);
@@ -19,8 +28,22 @@ export function drawFieldMap(canvas: HTMLCanvasElement, layout: Layout, mission:
   const X = (x: number) => w / 2 + x * s;
   const Y = (z: number) => h / 2 + z * s;
   ctx.clearRect(0, 0, w, h);
-  ctx.fillStyle = '#d6caa9';
+  ctx.fillStyle = '#d9cead';
   ctx.fillRect(0, 0, w, h);
+  // The grain of the sheet.
+  const tooth = document.createElement('canvas');
+  tooth.width = tooth.height = 128;
+  const tc = tooth.getContext('2d')!;
+  const ti = tc.createImageData(128, 128);
+  for (let i = 0; i < 128 * 128; i++) { const n = 128 + (Math.random() + Math.random() - 1) * 22; ti.data[i * 4] = ti.data[i * 4 + 1] = ti.data[i * 4 + 2] = n; ti.data[i * 4 + 3] = 255; }
+  tc.putImageData(ti, 0, 0);
+  ctx.save();
+  ctx.globalCompositeOperation = 'overlay';
+  ctx.globalAlpha = 0.35;
+  ctx.fillStyle = ctx.createPattern(tooth, 'repeat')!;
+  ctx.fillRect(0, 0, w, h);
+  ctx.restore();
+
 
   // Grid: hundred-metre squares, lettered west to east and numbered north to south.
   ctx.strokeStyle = 'rgba(45, 74, 110, 0.28)';
@@ -131,7 +154,7 @@ export function drawFieldMap(canvas: HTMLCanvasElement, layout: Layout, mission:
     }
     ctx.stroke();
     ctx.fillStyle = 'rgba(169, 48, 42, 0.92)';
-    ctx.font = `17px ${HAND}`;
+    ctx.font = `700 22px ${HAND}`;
     ctx.fillText(z.name, X(z.x) - ctx.measureText(z.name).width / 2, Y(z.z) - z.r * s - 6);
   }
 
@@ -148,7 +171,7 @@ export function drawFieldMap(canvas: HTMLCanvasElement, layout: Layout, mission:
     ctx.setLineDash([]);
     const a = hz.patrol.route[0], b = hz.patrol.route[1];
     arrowHead(ctx, X(a[0]), Y(a[1]), X(b[0]), Y(b[1]), 7);
-    ctx.font = `12px ${HAND}`;
+    ctx.font = `600 16px ${HAND}`;
     const text = `patrol ${hz.patrol.times.map((t) => clockText(t)).join(', ')}`;
     ctx.fillText(text, X(a[0]) + 8, Y(a[1]) - 8);
   }
@@ -163,7 +186,7 @@ export function drawFieldMap(canvas: HTMLCanvasElement, layout: Layout, mission:
     ctx.stroke();
     ctx.setLineDash([]);
     arrowHead(ctx, X(hz.farmer.from[0]), Y(hz.farmer.from[1]), X(hz.farmer.to[0]), Y(hz.farmer.to[1]), 7);
-    ctx.font = `12px ${HAND}`;
+    ctx.font = `600 16px ${HAND}`;
     ctx.fillText(`farmer ${clockText(hz.farmer.at)}`, X(hz.farmer.from[0]) - 40, Y(hz.farmer.from[1]) - 8);
   }
 
