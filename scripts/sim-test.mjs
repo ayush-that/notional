@@ -17,7 +17,8 @@ const { output } = await bundle.generate({ format: 'esm' });
 const dir = path.join(root, 'node_modules/.cache');
 mkdirSync(dir, { recursive: true });
 const file = path.join(dir, 'notional-sim-test.mjs');
-writeFileSync(file, output[0].code);
+// Vite's `import.meta.env` does not exist under Node; the asset paths only need its base URL.
+writeFileSync(file, output[0].code.replaceAll('import.meta.env', '({ BASE_URL: "/" })'));
 await bundle.close();
 process.argv = [process.argv[0], file, ...process.argv.slice(2)];
 await import(pathToFileURL(file).href);

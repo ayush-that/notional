@@ -623,7 +623,8 @@ export class UI {
     this.analysisAbort = token;
     const done = () => new Promise<void>((resolve) => {
       // No focus on the button: a stray key press must not carry the player past the print.
-      const finish = () => { next.style.display = ''; skip.style.display = 'none'; resolve(); };
+      // The reveal only brings up the button. The player decides when to leave the print.
+      const finish = () => { next.style.display = ''; skip.style.display = 'none'; };
       // If the reveal is skipped or cut short, jump to the finished state.
       (token as any).finish = () => {
         pencil.draw(result.tells, result.tells.length);
