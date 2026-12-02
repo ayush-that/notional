@@ -1,9 +1,10 @@
 # Assets
 
-NOTIONAL builds every model, texture and sound in code, so the game runs with nothing in this folder. This
-file lists the assets that would look or sound markedly better as real files, with the exact format to
-generate and the prompt to generate them with. Drop the files here, add one line each to
-`public/assets/manifest.json`, and the game loads them instead of its procedural version.
+NOTIONAL builds every model and every sound in code, and ships CC0 textures, skies and fonts (listed at the
+end of this file). The tables below list the assets that would look or sound markedly better as real files,
+with the exact format to generate and the prompt to generate them with. Drop the files in `public/assets/`,
+add one line each to `public/assets/manifest.json`, and the game loads them instead of its procedural
+version.
 
 ## How the loader works
 
