@@ -241,6 +241,8 @@ export class Game {
       onFarmer: () => this.audio.note(),
       onPatrol: () => this.audio.note(),
     });
+    // Build every vehicle's geometry now, behind the loading screen, so the first placement does not hitch.
+    for (const proto of prototypes().values()) void proto.geometry;
     this.recon = new Recon(this.renderer, this.scene, this.post, this.lighting, this.world);
     const s = this.mission.layout.spawn;
     this.player.place(s.x, s.z, s.heading);

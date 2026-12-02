@@ -3,7 +3,7 @@
 import * as THREE from 'three/webgpu';
 import {
   Fn, attribute, positionGeometry, positionWorld, uv, vec2, vec3, vec4, float, mix, smoothstep, sin, fract, abs, length, max, min, dot,
-  userData, time, texture, select, pow, mx_noise_float,
+  userData, time, texture, select, pow, mx_noise_float, vertexColor, hash, floor,
 } from 'three/tsl';
 import { MeshBuilder, MAT } from '../world/buildings';
 import { SoftShape } from './soft';
@@ -266,6 +266,24 @@ export function buildNetOver(geometry: THREE.BufferGeometry, length: number, wid
 let netMat: any = null;
 
 /** Netting: alpha-tested mesh with cloth garnish. `uNet` on each mesh is (loose 0..1, wind x, wind z). */
+/** Vertex-coloured props (campfire, latrine, laundry, fuel). Washing on the line stirs in the wind. */
+export function createPropMaterial(wind: any) {
+  const m = new THREE.MeshStandardNodeMaterial({ roughness: 0.92, metalness: 0 });
+  const part = attribute('aPart', 'float');
+  const p = positionGeometry;
+  const tone = hash(floor(positionWorld.x.mul(5)).add(floor(positionWorld.y.mul(7)).mul(13)).add(floor(positionWorld.z.mul(5)).mul(29)));
+  m.colorNode = vertexColor().rgb.mul(tone.mul(0.14).add(0.93));
+  // Washing on the line stirs in the wind.
+  m.positionNode = Fn(() => {
+    const q = p.toVar();
+    const hang = float(2.1).sub(p.y).max(0).mul(part);
+    q.x.addAssign(sin(time.mul(1.9).add(p.x.mul(2.3))).mul(0.16).mul(hang).mul(wind.uniforms.strength));
+    q.z.addAssign(sin(time.mul(1.3).add(p.x.mul(3.1))).mul(0.1).mul(hang).mul(wind.uniforms.strength));
+    return q;
+  })();
+  return m;
+}
+
 export function createNetMaterial() {
   if (netMat) return netMat;
   const tex = netTexture(41);

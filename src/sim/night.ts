@@ -2,13 +2,12 @@
 // weather working on rubber and netting, the farmer and the patrol. The simulation owns all of it; the UI
 // and the 3D view only read from here and send orders in.
 import * as THREE from 'three/webgpu';
-import { Fn, attribute, positionGeometry, positionWorld, vertexColor, hash, floor, time, sin, float } from 'three/tsl';
 import type { MissionDef, ToolId } from './missions';
 import type { Claim } from './missions';
 import { TOOLS, CLASS_OF, type VehicleClass } from './tools';
 import { NavGrid, type Vec2 } from './nav';
 import { prototypes, createDecoyMaterial, createVehicleMaterial, buildBundle } from '../entities/decoys';
-import { buildCampfire, buildLatrine, buildLaundry, buildFuel, buildFuelNet, buildFire, buildNetOver, createNetMaterial, createFireMaterial, createGhostMaterial, TrackRibbon } from '../entities/props';
+import { buildCampfire, buildLatrine, buildLaundry, buildFuel, buildFuelNet, buildFire, buildNetOver, createNetMaterial, createFireMaterial, createGhostMaterial, createPropMaterial, TrackRibbon } from '../entities/props';
 import { Crowd, type SoldierState, type Pose } from '../entities/soldiers';
 import { Rng, clamp, smoothstep, lin } from '../lib/core.js';
 import { sdRect, distToPolyline } from '../world/layout';
@@ -136,23 +135,6 @@ export interface NightEvents {
   onPatrol?: () => void;
 }
 
-function createPropMaterial(wind: any) {
-  const m = new THREE.MeshStandardNodeMaterial({ roughness: 0.92, metalness: 0 });
-  const part = attribute('aPart', 'float');
-  const p = positionGeometry;
-  const tone = hash(floor(positionWorld.x.mul(5)).add(floor(positionWorld.y.mul(7)).mul(13)).add(floor(positionWorld.z.mul(5)).mul(29)));
-  m.colorNode = vertexColor().rgb.mul(tone.mul(0.14).add(0.93));
-  // Washing on the line stirs in the wind.
-  m.positionNode = Fn(() => {
-    const q = p.toVar();
-    const hang = float(2.1).sub(p.y).max(0).mul(part);
-    q.x.addAssign(sin(time.mul(1.9).add(p.x.mul(2.3))).mul(0.16).mul(hang).mul(wind.uniforms.strength));
-    q.z.addAssign(sin(time.mul(1.3).add(p.x.mul(3.1))).mul(0.1).mul(hang).mul(wind.uniforms.strength));
-    return q;
-  })();
-  return m;
-}
-
 let shared: { props: Record<string, THREE.BufferGeometry>; propMat: any; fireMat: any; netMat: any; ghostMat: any } | null = null;
 
 export class Night {
@@ -262,6 +244,7 @@ export class Night {
     this.group.add(mesh);
     const driver = this.crowd.add('us', 'sit', dx, dz, 0.6);
     driver.active = false;
+    driver.seat = 1.25;
     this.dozer = { x: dx, z: dz, yaw: 0.6, speed: 0, state: 'idle', route: [], routeIndex: 0, leg: 'road', target: null, queue: [], mesh, driver, trail: null, trailStart: null, outPath: null, goHome: false };
   }
 
