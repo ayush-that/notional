@@ -3,7 +3,7 @@
 import * as THREE from 'three/webgpu';
 import {
   Fn, attribute, positionGeometry, positionWorld, uv, vec2, vec3, vec4, float, mix, smoothstep, sin, fract, abs, length, max, min, dot,
-  userData, time, texture, select, pow, mx_noise_float, vertexColor, hash, floor,
+  userData, time, texture, select, pow, mx_noise_float, vertexColor, hash, floor, step, positionView,
 } from 'three/tsl';
 import { MeshBuilder, MAT } from '../world/buildings';
 import { SoftShape } from './soft';
@@ -436,26 +436,34 @@ export function buildFire(): THREE.BufferGeometry {
 export class TrackRibbon {
   mesh: THREE.Mesh;
   private positions: Float32Array;
+  private normals: Float32Array;
   private uvs: Float32Array;
   private geometry: THREE.BufferGeometry;
   private count = 0;
+  private along = 0;
   private last: { x: number; z: number } | null = null;
+  private side: { x: number; z: number } | null = null;
   private readonly capacity: number;
   /** Polyline of the centre line, for the interpreter. */
   points: [number, number][] = [];
   static material: any = null;
+  /** Each step lays three strips: the trampled band under the machine, then the two ruts (offset, half width, u start). */
+  private static readonly STRIPS: [number, number, number][] = [[0, 1.3, 2], [-0.95, 0.3, 0], [0.95, 0.3, 0]];
 
-  constructor(private layout: { heightAt: (x: number, z: number) => number }, capacity = 6000) {
+  constructor(private layout: { heightAt: (x: number, z: number) => number }, capacity = 2400) {
     this.capacity = capacity;
-    this.positions = new Float32Array(capacity * 2 * 4 * 3);
-    this.uvs = new Float32Array(capacity * 2 * 4 * 2);
+    const verts = capacity * 3 * 4;
+    this.positions = new Float32Array(verts * 3);
+    this.normals = new Float32Array(verts * 3);
+    this.uvs = new Float32Array(verts * 2);
     this.geometry = new THREE.BufferGeometry();
     this.geometry.setAttribute('position', new THREE.BufferAttribute(this.positions, 3).setUsage(THREE.DynamicDrawUsage));
+    this.geometry.setAttribute('normal', new THREE.BufferAttribute(this.normals, 3).setUsage(THREE.DynamicDrawUsage));
     this.geometry.setAttribute('uv', new THREE.BufferAttribute(this.uvs, 2).setUsage(THREE.DynamicDrawUsage));
     const index: number[] = [];
-    for (let s = 0; s < capacity * 2; s++) {
+    for (let s = 0; s < capacity * 3; s++) {
       const v = s * 4;
-      index.push(v, v + 2, v + 1, v + 1, v + 2, v + 3);
+      index.push(v, v + 1, v + 2, v + 1, v + 3, v + 2);
     }
     this.geometry.setIndex(index);
     this.geometry.setDrawRange(0, 0);
@@ -470,6 +478,7 @@ export class TrackRibbon {
 
   begin(x: number, z: number) {
     this.last = { x, z };
+    this.side = null;
     this.points = [[x, z]];
   }
 
@@ -478,26 +487,55 @@ export class TrackRibbon {
     if (!l) { this.begin(x, z); return; }
     const d = Math.hypot(x - l.x, z - l.z);
     if (d < 0.7) return;
-    if (this.count + 2 > this.capacity) return;
+    // Long steps (a fast-forwarded clock) are cut into short pieces so the strips follow the ground.
+    const n = Math.ceil(d / 1.2);
+    const x0 = l.x, z0 = l.z;
+    for (let i = 1; i <= n; i++) this.step(x0 + ((x - x0) * i) / n, z0 + ((z - z0) * i) / n);
+    this.geometry.setDrawRange(0, this.count * 18);
+    for (const a of ['position', 'normal', 'uv']) this.geometry.attributes[a].needsUpdate = true;
+  }
+
+  private step(x: number, z: number) {
+    const l = this.last!;
+    if (this.count >= this.capacity) return;
+    const d = Math.hypot(x - l.x, z - l.z);
     const nx = -(z - l.z) / d, nz = (x - l.x) / d;
-    const half = 0.24, gauge = 0.74;
-    let along = 0;
-    for (const pt of this.points) along += Math.hypot(pt[0] - l.x, pt[1] - l.z);
-    for (let side = 0; side < 2; side++) {
-      const o = (side ? 1 : -1) * gauge;
-      const ax = l.x + nx * (o - half), az = l.z + nz * (o - half), bx = l.x + nx * (o + half), bz = l.z + nz * (o + half);
-      const cx = x + nx * (o - half), cz = z + nz * (o - half), dx = x + nx * (o + half), dz = z + nz * (o + half);
-      const v = (this.count * 2 + side) * 4;
-      const lift = 0.035;
-      this.positions.set([ax, this.layout.heightAt(ax, az) + lift, az, bx, this.layout.heightAt(bx, bz) + lift, bz, cx, this.layout.heightAt(cx, cz) + lift, cz, dx, this.layout.heightAt(dx, dz) + lift, dz], v * 3);
-      this.uvs.set([0, along, 1, along, 0, along + d, 1, along + d], v * 2);
+    // Mitre the joint with the previous step, so a bend neither overlaps nor gapes.
+    let sx = nx, sz = nz;
+    if (this.side && this.count > 0) {
+      const mx = nx + this.side.x, mz = nz + this.side.z, k = Math.hypot(mx, mz);
+      if (k > 0.6) {
+        sx = mx / k; sz = mz / k;
+        for (let s = 0; s < 3; s++) this.strip((this.count - 1) * 3 + s, 2, l.x, l.z, sx, sz, s, this.along);
+      }
     }
-    this.count += 2;
+    for (let s = 0; s < 3; s++) {
+      const q = this.count * 3 + s;
+      this.strip(q, 0, l.x, l.z, sx, sz, s, this.along);
+      this.strip(q, 2, x, z, nx, nz, s, this.along + d);
+    }
+    this.count++;
+    this.along += d;
+    this.side = { x: nx, z: nz };
     this.last = { x, z };
     this.points.push([x, z]);
-    this.geometry.setDrawRange(0, this.count * 6);
-    this.geometry.attributes.position.needsUpdate = true;
-    this.geometry.attributes.uv.needsUpdate = true;
+  }
+
+  /** Writes one end (vertex 0 or 2) of a strip: its two corners across the track at (x, z). */
+  private strip(q: number, end: number, x: number, z: number, nx: number, nz: number, s: number, v: number) {
+    const [o, half, u0] = TrackRibbon.STRIPS[s];
+    const lift = s ? 0.035 : 0.025;
+    const h = (a: number, b: number) => this.layout.heightAt(a, b);
+    for (let c = 0; c < 2; c++) {
+      const w = o + (c ? half : -half);
+      const px = x + nx * w, pz = z + nz * w;
+      const i = q * 4 + end + c;
+      const gx = h(px + 0.4, pz) - h(px - 0.4, pz), gz = h(px, pz + 0.4) - h(px, pz - 0.4);
+      const k = 1 / Math.hypot(gx, 0.8, gz);
+      this.positions.set([px, h(px, pz) + lift, pz], i * 3);
+      this.normals.set([-gx * k, 0.8 * k, -gz * k], i * 3);
+      this.uvs.set([u0 + c, v], i * 2);
+    }
   }
 
   get length(): number {
@@ -513,14 +551,26 @@ export class TrackRibbon {
 }
 
 function createTrackMaterial() {
-  const m = new THREE.MeshStandardNodeMaterial({ roughness: 1, metalness: 0, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const m = new THREE.MeshStandardNodeMaterial({ metalness: 0, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   const u = uv();
-  // Chevron cleats pressed into the earth, and soft edges so the strip sits in the ground.
-  const chevron = smoothstep(0.35, 0.5, fract(u.y.mul(2.4).add(abs(u.x.sub(0.5)).mul(1.2))));
-  const edge = smoothstep(0.0, 0.14, u.x).mul(smoothstep(1.0, 0.86, u.x));
-  const earth = vec3(0.085, 0.066, 0.045);
-  m.colorNode = earth.mul(mix(float(0.62), float(1.05), chevron));
-  m.opacityNode = edge.mul(mix(float(0.5), float(0.86), chevron));
+  // u.x is 0..1 across a rut and 2..3 across the trampled band; u.y is metres along the track.
+  const band = step(1.5, u.x);
+  const x = u.x.sub(band.mul(2));
+  const ragged = mx_noise_float(positionWorld.xz.mul(2.3)).mul(0.5).add(0.5);
+  // Grouser bars pressed across the rut every 20 cm, faded out with distance so the photograph shows a clean dark line.
+  const near = smoothstep(45, 12, positionView.z.negate());
+  const bar = smoothstep(0.18, 0.32, abs(fract(u.y.mul(5)).sub(0.5))).mul(near);
+  const rutEdge = smoothstep(0.0, 0.2, x).mul(smoothstep(1.0, 0.8, x));
+  const lip = smoothstep(0.0, 0.12, x).mul(smoothstep(0.32, 0.12, x)).add(smoothstep(0.68, 0.88, x).mul(smoothstep(1.0, 0.88, x)));
+  const soil = vec3(0.075, 0.055, 0.036).mul(float(0.8).add(ragged.mul(0.4)));
+  const rutColor = mix(soil.mul(0.9), soil.mul(1.1), bar).add(vec3(0.03, 0.025, 0.018).mul(lip));
+  // The band between and beside the ruts: grass pressed flat, darker and duller than the standing field.
+  const bandEdge = smoothstep(0.0, 0.35, x).mul(smoothstep(1.0, 0.65, x));
+  const bandColor = vec3(0.045, 0.05, 0.026).mul(float(0.85).add(ragged.mul(0.3)));
+  m.colorNode = mix(rutColor, bandColor, band);
+  m.opacityNode = mix(rutEdge.mul(float(0.8).add(ragged.mul(0.2))), bandEdge.mul(float(0.16).add(ragged.mul(0.14))), band);
+  // Churned wet earth keeps a faint sheen in moonlight and at dawn.
+  m.roughnessNode = mix(mix(float(0.84), float(0.92), bar), float(0.97), band);
   return m;
 }
 

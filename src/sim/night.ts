@@ -946,7 +946,9 @@ export class Night {
         d.trail.begin(d.x, d.z);
         d.trailStart = [d.x, d.z];
       }
+      const from = d.trail.points[d.trail.points.length - 1];
       d.trail.add(d.x, d.z);
+      if (d.trail.points[d.trail.points.length - 1] !== from) this.world.grass.trample(from[0], from[1], d.x, d.z, 1.6);
     } else if (d.trail && (!off || !moving) && !off) {
       this.endTrail();
     }

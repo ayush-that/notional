@@ -8,7 +8,7 @@
 import * as THREE from 'three/webgpu';
 import { bladeGeometry, createBladeMaterial } from '../lib/grass.js';
 import { Rng, lin, smoothstep as ss } from '../lib/core.js';
-import { Layout } from './layout';
+import { Layout, HALF, GRID, CELL } from './layout';
 
 const TILE = 10;
 const DENSITY = 46;
@@ -26,6 +26,9 @@ export class GrassField {
   private material: any;
   private focus = { x: 1e9, z: 1e9 };
   private radius = 0;
+  /** Cells the bulldozer has driven over, where the blades lie flat; and grown tiles that need regrowing for it. */
+  private flat = new Uint8Array(GRID * GRID);
+  private stale = new Set<string>();
   count = 0;
 
   constructor(private layout: Layout, private atmosphere: any, private wind: any) {
@@ -79,8 +82,46 @@ export class GrassField {
     }
   }
 
+  /** The bulldozer has crossed from a to b: lay the blades within r of that line flat. */
+  trample(ax: number, az: number, bx: number, bz: number, r: number) {
+    const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / CELL));
+    for (let s = 0; s <= n; s++) {
+      const x = ax + ((bx - ax) * s) / n, z = az + ((bz - az) * s) / n;
+      const i0 = Math.max(0, Math.floor((x - r + HALF) / CELL)), i1 = Math.min(GRID - 1, Math.floor((x + r + HALF) / CELL));
+      const j0 = Math.max(0, Math.floor((z - r + HALF) / CELL)), j1 = Math.min(GRID - 1, Math.floor((z + r + HALF) / CELL));
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+        if (Math.hypot(-HALF + (i + 0.5) * CELL - x, -HALF + (j + 0.5) * CELL - z) <= r) this.flat[j * GRID + i] = 1;
+      }
+    }
+    for (let j = Math.floor((Math.min(az, bz) - r) / TILE); j <= Math.floor((Math.max(az, bz) + r) / TILE); j++) {
+      for (let i = Math.floor((Math.min(ax, bx) - r) / TILE); i <= Math.floor((Math.max(ax, bx) + r) / TILE); i++) {
+        if (this.tiles.has(`${i},${j}`)) this.stale.add(`${i},${j}`);
+      }
+    }
+  }
+
+  private flatAt(x: number, z: number): boolean {
+    const i = Math.floor((x + HALF) / CELL), j = Math.floor((z + HALF) / CELL);
+    return i >= 0 && j >= 0 && i < GRID && j < GRID && this.flat[j * GRID + i] === 1;
+  }
+
   /** Grows a couple of queued tiles per frame so walking never hitches. */
   update(budget = 2) {
+    for (const key of this.stale) {
+      if (budget <= 0) return;
+      this.stale.delete(key);
+      const mesh = this.tiles.get(key);
+      if (!mesh) continue;
+      this.count -= (mesh.geometry as any).instanceCount;
+      mesh.geometry.dispose();
+      mesh.removeFromParent();
+      this.tiles.delete(key);
+      const [i, j] = key.split(',').map(Number);
+      // Regrown as it was first grown, so only the crushed blades change.
+      const [x, z, radius] = mesh.userData.grownAt;
+      this.grow(i, j, { x, z }, radius);
+      budget--;
+    }
     while (budget-- > 0 && this.queue.length) {
       const [i, j] = this.queue.shift()!;
       if (!this.tiles.has(`${i},${j}`)) this.grow(i, j);
@@ -92,9 +133,8 @@ export class GrassField {
     while (this.queue.length) this.update(8);
   }
 
-  private grow(i: number, j: number) {
-    const { x: fx, z: fz } = this.focus;
-    const radius = this.radius;
+  private grow(i: number, j: number, focus = this.focus, radius = this.radius) {
+    const { x: fx, z: fz } = focus;
     const L = this.layout;
     const noise = L.noise;
     const rng = new Rng((i * 73856093) ^ (j * 19349663) ^ (L.spec.seed * 83492791));
@@ -137,12 +177,15 @@ export class GrassField {
       const [h0, h1] = KIND_HEIGHT[kind];
       const clump = noise.fbm(x / 6, z / 6, 2) * 0.5 + 0.5;
       const scale = 1 + Math.min(d / 60, 1) * 0.5;
-      const hgt = (h0 + (h1 - h0) * clump * rng.next() ** 0.5) * scale * (0.35 + 0.65 * grow);
+      // Where the bulldozer has been the blades are crushed: short, bent over and paler.
+      const flat = this.flatAt(x, z);
+      const hgt = (h0 + (h1 - h0) * clump * rng.next() ** 0.5) * scale * (0.35 + 0.65 * grow) * (flat ? 0.3 : 1);
       const y = L.heightAt(x, z) - 0.04;
       roots.push(x, y, z, rng.next() * Math.PI * 2);
       // Stubble is straw: push its dryness to the top of the range.
       const dry = kind === 2 ? 0.82 + rng.next() * 0.18 : kind === 1 ? 0.3 + rng.next() * 0.6 : 0.15 + rng.next() * 0.55;
-      shapes.push(hgt, (0.013 + rng.next() * 0.011) * scale, 0.15 + rng.next() * 0.45, dry);
+      const width = (0.013 + rng.next() * 0.011) * scale, bend = 0.15 + rng.next() * 0.45;
+      shapes.push(hgt, width, flat ? bend + 0.9 : bend, flat ? Math.min(1, dry + 0.25) : dry);
       minY = Math.min(minY, y); maxY = Math.max(maxY, y + hgt);
     }
     const count = roots.length / 4;
@@ -157,6 +200,7 @@ export class GrassField {
     mesh.receiveShadow = true;
     mesh.castShadow = false;
     mesh.layers.set(1);
+    mesh.userData.grownAt = [fx, fz, radius];
     this.group.add(mesh);
     this.tiles.set(`${i},${j}`, mesh);
     this.count += count;
