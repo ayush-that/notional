@@ -220,7 +220,7 @@ function thinCards(src: THREE.BufferGeometry, keep: number, grow: number) {
   return r;
 }
 
-function normaliseFoliage(fit: 'height' | 'box', root: THREE.Object3D, tint = 0.82, cut = 0.5): FoliageProto {
+function normaliseFoliage(fit: 'height' | 'box', root: THREE.Object3D, tint = 0.72, cut = 0.5): FoliageProto {
   root.updateMatrixWorld(true);
   const parts: FoliageProto['parts'] = [];
   root.traverse((o: any) => {
