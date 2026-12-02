@@ -28,47 +28,47 @@ export class Tutorial {
   constructor(private game: Game) {
     this.steps = [
       {
-        title: 'Get your bearings',
-        body: 'Click to look around. W A S D walks. Tab shows the whole field from above.',
+        title: 'Look around',
+        body: 'Click the screen, then move the mouse. W A S D walks.',
         patience: 30,
         done: (g) => Math.hypot(g.player.x - this.startX, g.player.z - this.startZ) > 3 || g.player.mode === 'top',
       },
       {
         title: 'Put a tank down',
-        body: 'You have a rubber Sherman in your hands. Click the ground to set it down. R turns it.',
+        body: 'Click the grass to put the rubber tank there.',
         patience: 0,
         tool: 'sherman',
         done: (g) => g.night.placed.some((p) => p.kind === 'decoy'),
       },
       {
         title: 'Watch it go up',
-        body: 'Four men are carrying it over and blowing it up. Hold T to let the night run on.',
+        body: 'Your men pump it up. Hold T to make time go faster.',
         patience: 90,
         done: (g) => g.night.placed.some((p) => p.status === 'up'),
       },
       {
-        title: 'Cut tracks to it',
-        body: 'Nothing drives into a field without leaving marks. Look at the tank and press B. The bulldozer cuts tracks from the road.',
+        title: 'Make tracks',
+        body: 'Look at the tank and press B. The bulldozer drives tracks to it.',
         patience: 60,
         done: (g) => g.night.trails.length > 0 || g.night.dozer.state === 'auto' || g.night.dozer.queue.length > 0,
       },
       {
-        title: 'Show that men camp here',
-        body: 'Press 2 and set a campfire by the tanks. Then a latrine, a washing line, a fuel dump. A battalion that does not cook is not a battalion.',
+        title: 'Make it look lived in',
+        body: 'Click near the tanks to light a campfire. Then add one more thing (keys 3 to 5).',
         patience: 90,
         tool: 'campfire',
         done: (g) => g.night.placed.filter((p) => EVIDENCE.includes(p.type)).length >= 2,
       },
       {
         title: 'Fill the frame',
-        body: 'Nine Shermans make a battalion. Put the rest down inside the dashed frame. Press B with no tank in your sights and the bulldozer goes to all of them.',
+        body: 'Put down more tanks inside the dashed line until you have 9. Then press B.',
         patience: 60,
         tool: 'sherman',
         done: (g) => g.night.placed.filter((p) => p.kind === 'decoy').length >= 9,
       },
       {
         title: 'Wait for the plane',
-        body: 'That is the whole trade. Hold Enter when you are done. The camera flies at dawn, and a German with a grease pencil decides what he saw.',
+        body: 'All done? Hold Enter. At dawn the plane takes its photo.',
         patience: 0,
         done: () => false,
       },
@@ -128,12 +128,12 @@ export class Tutorial {
   /** The note shown over the light table. */
   showAnalysis() {
     if (!this.active) return;
-    this.game.ui.setLesson({ index: 0, total: 0, title: 'Reading the print', body: 'Each red circle is something that does not look right to him. Every circle costs confidence.', skippable: false, place: 'side' });
+    this.game.ui.setLesson({ index: 0, total: 0, title: 'Reading the print', body: 'Each red circle is something he thinks is fake. Fewer circles, better score.', skippable: false, place: 'side' });
   }
 
   showDebrief() {
     if (!this.active) return;
-    this.game.ui.setLesson({ index: 0, total: 0, title: 'Your score', body: 'Confidence times how close his estimate is to the claim. Fifty or better and the next operation opens.', skippable: true, place: 'side' });
+    this.game.ui.setLesson({ index: 0, total: 0, title: 'Your score', body: 'Score 50 or more and the next mission opens.', skippable: true, place: 'side' });
     this.game.save.lessonDone = true;
     this.game.persist();
   }
