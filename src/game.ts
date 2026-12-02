@@ -143,7 +143,7 @@ export class Game {
     this.scene.add(this.crowd.group);
     this.ghostMat = createGhostMaterial();
     this.ui = new UI(document.body, this.audio, {
-      onBegin: () => { resetSave(); this.save = loadSave(); this.loadMission(0); this.enterBriefing(); },
+      onBegin: () => { const { settings } = this.save; resetSave(); this.save = loadSave(); this.save.settings = settings; writeSave(this.save); this.loadMission(0); this.enterBriefing(); },
       onContinue: () => { this.loadMission(this.nextMissionIndex()); this.enterBriefing(); },
       onPickMission: (i) => { this.loadMission(i); this.enterBriefing(); },
       onStartNight: () => this.beginNight(),
@@ -158,6 +158,7 @@ export class Game {
       onMenu: () => this.enterTitle(),
       onHelpSeen: () => { if (!this.save.seenHelp) { this.save.seenHelp = true; writeSave(this.save); } },
       onSkipLesson: () => this.lesson.stop(true),
+      onSettings: (v) => { this.save.settings = { ...v }; writeSave(this.save); this.audio.setVolume(v.volume); this.player.sensitivity = 0.0022 * v.sensitivity; },
       onReplayLesson: () => {
         if (this.phase === 'night' && this.missionIndex === 0) this.lesson.start();
         else this.replayLesson = true;
@@ -166,6 +167,7 @@ export class Game {
     this.ui.setVisible(this.hud);
     this.lesson = new Tutorial(this);
     this.audio.setVolume(this.save.settings.volume);
+    this.player.sensitivity = 0.0022 * this.save.settings.sensitivity;
 
     // Browsers only allow sound after a gesture.
     const wake = () => this.audio.start();
@@ -292,7 +294,7 @@ export class Game {
     const bx = Math.sin(moon.azimuth), bz = -Math.cos(moon.azimuth);
     const cx = p ? p.x - bx * 15 + bz * 3 : s.x, cz = p ? p.z - bz * 15 - bx * 3 : s.z;
     this.titleCam = { x: cx, z: cz, yaw: Math.atan2((p ? p.x : s.x) - cx, (p ? p.z : s.z) - cz) + 0.24 };
-    this.ui.showTitle({ unlocked: this.save.unlocked, records: this.save.missions });
+    this.ui.showTitle({ unlocked: this.save.unlocked, records: this.save.missions, settings: this.save.settings });
   }
 
   enterBriefing() {

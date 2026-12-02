@@ -48,6 +48,7 @@ export interface UICallbacks {
   onHelpSeen(): void;
   onSkipLesson(): void;
   onReplayLesson(): void;
+  onSettings(settings: { volume: number; sensitivity: number }): void;
 }
 
 const EVIDENCE_NAME: Record<string, [string, string]> = {
@@ -212,7 +213,7 @@ export class UI {
   }
 
   // ============================================================================================ title
-  showTitle(progress: { unlocked: number; records: Record<string, { best: number; rating: string }> }) {
+  showTitle(progress: { unlocked: number; records: Record<string, { best: number; rating: string }>; settings: { volume: number; sensitivity: number } }) {
     this.hideAll();
     const s = this.screens.title;
     s.replaceChildren();
@@ -238,8 +239,21 @@ export class UI {
     ops.addEventListener('click', () => { this.audio.paper(); this.showMissions(progress); });
     const how = el('button', '', 'How to play');
     how.addEventListener('click', () => { this.audio.paper(); this.showHelp(false); });
-    add(nav, begin, ops, how);
-    add(block, nav);
+    const settings = { ...progress.settings };
+    const panel = el('div', 'settings');
+    const slider = (label: string, key: 'volume' | 'sensitivity', min: number, max: number) => {
+      const row = el('label', '', label);
+      const input = el('input');
+      Object.assign(input, { type: 'range', min: String(min), max: String(max), step: '0.05', value: String(settings[key]) });
+      input.addEventListener('input', () => { settings[key] = Number(input.value); this.cb.onSettings(settings); });
+      add(panel, add(row, input));
+    };
+    slider('Volume', 'volume', 0, 1);
+    slider('Mouse', 'sensitivity', 0.25, 2.5);
+    const set = el('button', '', 'Settings');
+    set.addEventListener('click', () => panel.classList.toggle('on'));
+    add(nav, begin, ops, how, set);
+    add(block, nav, panel);
     add(s, block, el('div', 'foot', 'HEADPHONES RECOMMENDED · THE GAME SAVES ITSELF IN THIS BROWSER'));
     s.classList.add('on');
   }
