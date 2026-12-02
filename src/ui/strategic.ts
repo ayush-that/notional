@@ -64,42 +64,46 @@ const HAND = '"Bradley Hand", "Segoe Print", "Marker Felt", "Comic Sans MS", cur
 
 export class StrategicMap {
   private ctx: CanvasRenderingContext2D;
-  private base: HTMLCanvasElement;
   private w = 0;
   private h = 0;
   private k = 1;
-  private ox = 0;
-  private oy = 0;
   /** When the German unit starts to move, and when the verdict is written. */
-  readonly moveAt = 4.2;
-  readonly verdictAt = 8.0;
+  readonly moveAt = 6.8;
+  readonly verdictAt = 10.4;
 
   constructor(private canvas: HTMLCanvasElement) {
     this.ctx = canvas.getContext('2d')!;
-    this.base = document.createElement('canvas');
   }
 
-  private X(lon: number): number { return this.ox + (lon - (-1.6)) * this.k * 0.656; }
-  private Y(lat: number): number { return this.oy - (lat - 48.6) * this.k; }
+  private cx = -1.6;
+  private cy = 48.6;
+  private kFull = 1;
+  private kZoom = 1;
+  private focus: { lon: number; lat: number } = { lon: -1.6, lat: 48.6 };
 
-  private resize() {
+  private X(lon: number): number { return this.w * 0.5 + (lon - this.cx) * this.k * 0.656; }
+  private Y(lat: number): number { return this.h * 0.5 - (lat - this.cy) * this.k; }
+
+  private resize(mission: MissionDef) {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
-    if (w === this.w && h === this.h) return;
-    this.w = w; this.h = h;
-    this.canvas.width = this.base.width = Math.round(w * dpr);
-    this.canvas.height = this.base.height = Math.round(h * dpr);
-    // Fit the theatre: 7.4 degrees of longitude by 5 degrees of latitude, leaving room for the caption.
-    this.k = Math.min((w * 0.94) / (7.4 * 0.656), (h * 0.9) / 5.0);
-    this.ox = w * 0.5;
-    this.oy = h * 0.5;
-    this.drawBase();
+    if (w !== this.w || h !== this.h) {
+      this.w = w; this.h = h;
+      this.canvas.width = Math.round(w * dpr);
+      this.canvas.height = Math.round(h * dpr);
+      // The whole theatre: 7.4 degrees of longitude by 5 of latitude.
+      this.kFull = Math.min((w * 0.94) / (7.4 * 0.656), (h * 0.9) / 5.0);
+    }
+    // And the stretch of country this mission is fought over.
+    const st = mission.strategic;
+    const pts = [st.german, st.phantom, st.real, st.allied];
+    const lon0 = Math.min(...pts.map((p) => p[0])), lon1 = Math.max(...pts.map((p) => p[0]));
+    const lat0 = Math.min(...pts.map((p) => p[1])), lat1 = Math.max(...pts.map((p) => p[1]));
+    this.focus = { lon: (lon0 + lon1) / 2, lat: (lat0 + lat1) / 2 - 0.04 };
+    this.kZoom = Math.min((w * 0.62) / ((lon1 - lon0 + 0.5) * 0.656), (h * 0.6) / (lat1 - lat0 + 0.35));
   }
 
-  private drawBase() {
-    const dpr = this.canvas.width / this.w;
-    const c = this.base.getContext('2d')!;
-    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  private drawBase(c: CanvasRenderingContext2D) {
     const { w, h } = this;
     // Sea.
     c.fillStyle = '#b4c0bd';
@@ -154,11 +158,11 @@ export class StrategicMap {
     c.fillText('NORMANDY AND BRITTANY', 26, 40);
     c.font = `12px ${TYPE}`;
     c.fillText('German and Allied dispositions, August 1944', 26, 58);
-    // Scale: 100 km.
-    const km = (100 / 111.2) * this.k;
+    // Scale: 100 km, or 20 when the map has closed in.
+    const km = ((this.k > 500 ? 20 : 100) / 111.2) * this.k;
     c.lineWidth = 1.5; c.strokeStyle = '#2a251f';
     c.beginPath(); c.moveTo(w - 40 - km, h - 26); c.lineTo(w - 40, h - 26); c.stroke();
-    c.fillText('100 km', w - 40 - km / 2 - 18, h - 32);
+    c.fillText(this.k > 500 ? '20 km' : '100 km', w - 40 - km / 2 - 16, h - 32);
   }
 
   private labelRects: [number, number, number, number][] = [];
@@ -214,30 +218,35 @@ export class StrategicMap {
    * @returns  true once the German unit has arrived and the verdict can be shown
    */
   draw(mission: MissionDef, result: Interpretation, t: number): boolean {
-    this.resize();
+    this.resize(mission);
     const dpr = this.canvas.width / this.w;
     const c = this.ctx;
-    c.setTransform(1, 0, 0, 1, 0, 0);
-    c.globalAlpha = Math.min(1, t / 0.8);
-    c.drawImage(this.base, 0, 0);
+    const ease = (v: number) => { const k = Math.max(0, Math.min(1, v)); return k * k * (3 - 2 * k); };
+    // Open on the whole theatre, then close in on the country this mission is about.
+    const z = ease((t - 1.4) / 2.4);
+    this.cx = -1.6 + (this.focus.lon + 1.6) * z;
+    this.cy = 48.6 + (this.focus.lat - 48.6) * z;
+    this.k = this.kFull * Math.pow(this.kZoom / this.kFull, z);
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.globalAlpha = Math.min(1, t / 0.8);
+    this.drawBase(c);
+    c.globalAlpha = 1;
     const st = mission.strategic;
     const believed = result.deception * 100 >= INTERPRETER.score.pass;
     const ax = this.X(st.allied[0]), ay = this.Y(st.allied[1]);
     const rx = this.X(st.real[0]), ry = this.Y(st.real[1]);
     const px = this.X(st.phantom[0]), py = this.Y(st.phantom[1]);
     const gx = this.X(st.german[0]), gy = this.Y(st.german[1]);
-    const ease = (v: number) => { const k = Math.max(0, Math.min(1, v)); return k * k * (3 - 2 * k); };
 
     // The real blow.
-    const pa = ease((t - 0.8) / 2.2);
+    const pa = ease((t - 4.0) / 2.0);
     this.arrow(c, ax, ay, rx, ry, '#2f5f93', pa, 5);
     if (pa > 0.9) {
       c.font = `13px ${HAND}`; c.fillStyle = '#2f5f93';
       c.fillText(`${st.alliedName} attacks`, ax - 20, ay - 22);
     }
     // The lie.
-    const pp = ease((t - 2.6) / 1.2);
+    const pp = ease((t - 5.4) / 1.2);
     if (pp > 0) {
       c.save();
       c.globalAlpha = pp * (0.65 + 0.35 * Math.sin(t * 3.2));
@@ -251,7 +260,7 @@ export class StrategicMap {
       c.fillText('what they were led to expect', px + 34, py - 22);
     }
     // The German answer.
-    const pm = ease((t - this.moveAt) / 3.2);
+    const pm = ease((t - this.moveAt) / 2.8);
     const tx = believed ? px : rx, ty = believed ? py : ry;
     this.arrow(c, gx, gy, tx, ty, '#a9302a', pm, 4.5, believed ? [] : [10, 6]);
     const ux = gx + (tx - gx) * pm, uy = gy + (ty - gy) * pm;

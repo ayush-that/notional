@@ -343,7 +343,7 @@ h1, h2, h3 { margin: 0; font-weight: normal; }
 .tells li { display: grid; grid-template-columns: 26px 1fr; gap: 8px; padding: 5px 0 4px; border-bottom: 1px dashed rgba(42, 37, 31, 0.3); }
 .tells li .n { font-family: var(--hand); font-size: 19px; color: var(--red); }
 .tells li .w { color: var(--ink-soft); font-size: 12px; }
-.debrief-foot { display: flex; gap: 10px; justify-content: flex-end; margin-top: 14px; align-items: center; }
+.debrief-foot { display: flex; gap: 10px; justify-content: flex-end; align-items: center; position: sticky; bottom: -22px; margin: 12px -34px -22px; padding: 12px 34px 14px; background: linear-gradient(180deg, rgba(217, 206, 178, 0), var(--paper) 30%); }
 .unlock { font-size: 13px; color: var(--green); margin-right: auto; }
 
 @media (max-width: 1100px) {
