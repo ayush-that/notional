@@ -10,7 +10,7 @@ interface Step { img?: string; text: string; keys?: [string, string][] }
 const STEPS: Step[] = [
   { img: '1-place', text: 'Put fake rubber tanks in the field.', keys: [['Click', 'put a tank down']] },
   { img: '2-pump', text: 'If a tank goes floppy, walk up and pump it.', keys: [['E', 'pump']] },
-  { img: '3-tracks', text: 'Real tanks leave tracks. The bulldozer makes them.', keys: [['B', 'send the bulldozer']] },
+  { img: '3-tracks', text: 'Tanks need tracks. Send the bulldozer to cut them.', keys: [['B', 'send the bulldozer']] },
   { img: '4-camp', text: 'Add campfires and laundry so it looks lived in.', keys: [['2', 'campfire'], ['4', 'laundry']] },
   { img: '5-plane', text: 'At dawn a German plane takes a photo.', keys: [['Hold Enter', 'when you are done']] },
   { img: '6-analyst', text: 'He circles every fake he spots. Fool him to win.' },
