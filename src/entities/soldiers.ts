@@ -140,6 +140,12 @@ const PARTS: PartDef[] = [
     piece(new THREE.CylinderGeometry(0.012, 0.012, 0.32, 6), GUNMETAL, at(0, 0.42, 0.01)),
     piece(new THREE.BoxGeometry(0.012, 0.9, 0.012), WEBBING, at(0, -0.1, 0.05)),
   ]) },
+  { name: 'cap', tint: 'hat', build: () => merge([
+    // The farmer's flat cloth cap: a soft crown pulled forward over a short peak.
+    piece(new THREE.CylinderGeometry(0.114, 0.106, 0.05, 16), T(), at(0, -0.05, 0.01, 1, 1, 1.1, 0.1)),
+    piece(new THREE.SphereGeometry(0.114, 16, 6, 0, Math.PI * 2, 0, Math.PI / 2), T(0.95), at(0, -0.026, 0.016, 1.02, 0.4, 1.14, 0.12)),
+    piece(new THREE.CylinderGeometry(0.075, 0.075, 0.012, 16, 1, false, -Math.PI / 2, Math.PI), T(0.85), at(0, -0.072, 0.1, 1.2, 1, 0.8, 0.2)),
+  ]) },
 ];
 
 const STRIDE = 1.5;
@@ -342,7 +348,7 @@ export class Crowd {
       }
       put(0, at(0, 0.4, 0));
       put(1, m.makeRotationX(-headPitch).setPosition(0, 0.82, 0.01));
-      put(2, m.makeRotationX(-headPitch).setPosition(0, 0.95, 0));
+      put(s.kind === 'farmer' ? 16 : 2, m.makeRotationX(-headPitch).setPosition(0, 0.95, 0));
       // Arms.
       for (const side of [-1, 1]) {
         const L = side < 0;

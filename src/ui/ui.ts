@@ -223,7 +223,8 @@ export class UI {
     add(block, el('div', 'tag', 'One night to make a few hundred men look like an armoured division. Inflate the tanks, cut the tracks, light the fires. At dawn a German camera looks down, and a man with a grease pencil decides what he saw.'));
     const nav = el('nav');
     const started = Object.keys(progress.records).length > 0;
-    if (started) {
+    const finished = (progress.records[MISSIONS[MISSIONS.length - 1].id]?.best ?? 0) >= INTERPRETER.score.pass;
+    if (started && !finished) {
       const next = Math.min(progress.unlocked - 1, MISSIONS.length - 1);
       const m = MISSIONS[next];
       const cont = el('button', '', `Continue — ${m.operation}`);
@@ -253,7 +254,8 @@ export class UI {
     slider('Mouse', 'sensitivity', 0.25, 2.5);
     const set = el('button', '', 'Settings');
     set.addEventListener('click', () => panel.classList.toggle('on'));
-    add(nav, begin, ops, how, set);
+    if (finished) add(nav, ops, begin, how, set);
+    else add(nav, begin, ops, how, set);
     add(block, nav, panel);
     add(s, block, el('div', 'foot', 'HEADPHONES RECOMMENDED · THE GAME SAVES ITSELF IN THIS BROWSER'));
     s.classList.add('on');
