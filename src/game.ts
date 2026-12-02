@@ -593,7 +593,7 @@ export class Game {
     if (input.hit('KeyP') && target) night.orderPump(target.id);
     if (input.hit('KeyN') && target) { if (!night.orderNet(target.id)) night.orderRedrape(target.id); }
     if ((input.hit('Delete') || input.hit('Backspace')) && this.selected) { night.remove(this.selected); this.selected = null; }
-    if (input.hit('Enter')) this.endHold += dt;
+    if (input.down('Enter')) this.endHold += dt;
     else this.endHold = 0;
     if (this.endHold > 1.1) { this.endHold = 0; this.endNight(); return; }
 
