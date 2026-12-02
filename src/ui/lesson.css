@@ -6,7 +6,8 @@
   transform: translateX(-50%) rotate(-0.5deg);
   width: min(430px, 40vw);
   padding: 10px 16px 10px;
-  pointer-events: auto;
+  /* A slip of paper, not a wall: clicks on the field behind it go through; only its button takes them. */
+  pointer-events: none;
   display: none;
   z-index: 4;
 }
@@ -25,6 +26,7 @@
   margin-bottom: 5px;
 }
 #lesson .step button {
+  pointer-events: auto;
   background: none;
   border: none;
   font: inherit;

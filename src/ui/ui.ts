@@ -124,7 +124,7 @@ export class UI {
     tracks.title = 'Send the bulldozer to every vehicle standing in the open without tracks (B)';
     tracks.addEventListener('click', () => { this.audio.click(); cb.onTracksAll(); });
     const end = el('button', 'btn primary', 'Call it a night');
-    end.title = 'Stop work and wait for the plane (hold N)';
+    end.title = 'Stop work and wait for the plane (hold Enter)';
     end.addEventListener('click', () => { this.audio.click(); cb.onEndNight(); });
     add(orders, tracks, end);
     add(boardPaper, this.boardTools, orders);
@@ -403,6 +403,8 @@ export class UI {
     this.aim.classList.add('on');
     // The briefing borrows the watch for its side column; it goes back on the wrist for the night.
     this.hud.append(this.watch.el);
+    // The how-to card may still be open from the title; it would cover the middle of the field.
+    if (this.help.classList.contains('on')) { this.help.classList.remove('on'); this.cb.onHelpSeen(); }
     void mission;
   }
 
