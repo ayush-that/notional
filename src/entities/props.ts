@@ -3,9 +3,10 @@
 import * as THREE from 'three/webgpu';
 import {
   Fn, attribute, positionGeometry, positionWorld, uv, vec2, vec3, vec4, float, mix, smoothstep, sin, fract, abs, length, max, min, dot,
-  userData, time, texture, select,
+  userData, time, texture, select, pow, mx_noise_float,
 } from 'three/tsl';
 import { MeshBuilder, MAT } from '../world/buildings';
+import { SoftShape } from './soft';
 import { lin, Rng } from '../lib/core.js';
 
 const STONE = lin(0x77736a);
@@ -24,24 +25,36 @@ const CANVAS_NET = lin(0x3c4426);
 
 // ---------------------------------------------------------------------------------------------- static props
 export function buildCampfire(): THREE.BufferGeometry {
-  const b = new MeshBuilder();
-  b.frame(0, 0, 0, 0);
-  for (let i = 0; i < 9; i++) {
-    const a = (i / 9) * Math.PI * 2;
-    b.box(Math.cos(a) * 0.55, 0.09, Math.sin(a) * 0.55, 0.24, 0.18, 0.2, STONE, MAT.wall, 'b', a + 0.4);
+  const s = new SoftShape();
+  const rng = new Rng(7);
+  // A ring of field stones, each its own size and lean, half sunk in the ash.
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2 + rng.next() * 0.2;
+    const r = 0.52 + rng.next() * 0.06;
+    const sz: [number, number, number] = [0.11 + rng.next() * 0.06, 0.08 + rng.next() * 0.05, 0.1 + rng.next() * 0.05];
+    const tone = 0.85 + rng.next() * 0.3;
+    const col = STONE.map((c) => c * tone * 0.62);
+    s.ellipsoid([Math.cos(a) * r, sz[1] * 0.55, Math.sin(a) * r], sz, { color: col, blend: 0.0 }, a + rng.next(), rng.next() * 0.3);
+    // A second lobe makes it a lumpy field stone rather than an egg.
+    s.ellipsoid([Math.cos(a) * r + (rng.next() - 0.5) * 0.08, sz[1] * 0.75, Math.sin(a) * r + (rng.next() - 0.5) * 0.08], [sz[0] * 0.7, sz[1] * 0.6, sz[2] * 0.75], { color: col, blend: 0.04 }, rng.next() * 3);
   }
-  b.cylinder(0, 0.01, 0, 0.5, 0.04, 10, ASH, MAT.wall);
-  b.beam([-0.42, 0.08, -0.1], [0.4, 0.16, 0.12], 0.11, 0.11, LOG, MAT.wood);
-  b.beam([0.1, 0.08, -0.42], [-0.08, 0.18, 0.4], 0.11, 0.11, LOG, MAT.wood);
-  b.beam([-0.2, 0.08, 0.3], [0.22, 0.2, -0.25], 0.1, 0.1, LOG, MAT.wood);
-  // Tripod and a pot.
+  s.ellipsoid([0, -0.02, 0], [0.5, 0.06, 0.5], { color: ASH, blend: 0.0 });
+  // Charred logs laid in a star, ends burnt down.
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2 + 0.4;
+    s.capsule([Math.cos(a) * 0.48, 0.07, Math.sin(a) * 0.48], [Math.cos(a) * 0.06, 0.13, Math.sin(a) * 0.06], 0.055, { color: LOG, blend: 0.0 }, 0.04);
+  }
+  // Tripod of cut poles with the dixie hanging on its chain.
   for (let i = 0; i < 3; i++) {
     const a = (i / 3) * Math.PI * 2 + 0.3;
-    b.beam([Math.cos(a) * 0.75, 0, Math.sin(a) * 0.75], [0, 1.45, 0], 0.04, 0.04, WOOD_DARK, MAT.wood);
+    s.tube([[Math.cos(a) * 0.78, 0, Math.sin(a) * 0.78], [Math.cos(a) * 0.05, 1.45, Math.sin(a) * 0.05], [-Math.cos(a) * 0.06, 1.55, -Math.sin(a) * 0.06]], [0.028, 0.022, 0.02], 6, WOOD_DARK);
   }
-  b.cylinder(0, 0.62, 0, 0.19, 0.24, 8, STEEL, MAT.metal);
-  b.beam([0, 1.45, 0], [0, 0.86, 0], 0.015, 0.015, STEEL, MAT.metal);
-  return b.build();
+  s.tube([[0, 1.45, 0], [0, 0.88, 0]], [0.006, 0.006], 4, STEEL);
+  s.wheel([0, 0.74, 0], 0.17, 0.26, 0.03, { color: STEEL, mat: MAT.metal, blend: 0.0 }, true);
+  const handle: [number, number, number][] = [];
+  for (let i = 0; i <= 8; i++) { const t = (i / 8) * Math.PI; handle.push([Math.cos(t) * 0.17, 0.86 + Math.sin(t) * 0.04, 0]); }
+  s.tube(handle, handle.map(() => 0.006), 4, STEEL);
+  return s.build(0.022);
 }
 
 export function buildLatrine(): THREE.BufferGeometry {
@@ -70,19 +83,47 @@ export function buildLaundry(): THREE.BufferGeometry {
   const b = new MeshBuilder();
   b.frame(0, 0, 0, 0);
   for (const x of [-2.5, 2.5]) {
-    b.cylinder(x, 0, 0, 0.05, 2.2, 6, WOOD_DARK, MAT.wood, 0.04);
-    b.beam([x, 0, 0], [x, 0.5, 0.5], 0.04, 0.04, WOOD_DARK, MAT.wood);
+    b.cylinder(x, 0, 0, 0.05, 2.2, 7, WOOD_DARK, MAT.wood, 0.04);
+    b.beam([x, 0, 0], [x * 1.12, 0.02, 0.55], 0.04, 0.04, WOOD_DARK, MAT.wood);
+    b.beam([x, 2.12, 0], [x * 1.18, 0.02, -0.5], 0.015, 0.015, WOOD, MAT.wood);
   }
-  b.beam([-2.5, 2.12, 0], [2.5, 2.12, 0], 0.015, 0.015, WOOD, MAT.wood);
-  // Shirts, trousers, towels: a box each, thin as cloth. Part tag 1 marks cloth that hangs and sways.
-  const items: [number, number, number, number[]][] = [
-    [-1.9, 0.7, 0.75, CLOTH_WHITE], [-1.1, 0.55, 0.9, CLOTH_OLIVE], [-0.35, 0.8, 0.6, CLOTH_KHAKI],
-    [0.5, 0.6, 0.95, CLOTH_WHITE], [1.3, 0.75, 0.7, CLOTH_OLIVE], [2.0, 0.5, 0.8, CLOTH_KHAKI],
-  ];
-  for (const [x, w, h, c] of items) {
-    b.partId = 1;
-    b.box(x, 2.1 - h / 2, 0, w, h, 0.02, c, MAT.wood, '');
+  // The line sags between the poles.
+  const lineY = (x: number) => 2.12 - 0.16 * (1 - (x / 2.5) ** 2);
+  for (let i = 0; i < 10; i++) {
+    const x0 = -2.5 + i * 0.5, x1 = x0 + 0.5;
+    b.beam([x0, lineY(x0), 0], [x1, lineY(x1), 0], 0.012, 0.012, WOOD, MAT.wood);
   }
+  // Washing: shirts with their sleeves, trousers, towels and socks, each a sheet of cloth subdivided so the
+  // wind can bend it (part tag 1), drawn from both sides.
+  const sheet = (x: number, w: number, h: number, c: number[], shape: (u: number, v: number) => boolean) => {
+    const nx = Math.max(2, Math.round(w / 0.12)), ny = Math.max(3, Math.round(h / 0.12));
+    const top = lineY(x);
+    const P = (u: number, v: number): [number, number, number] => {
+      const px = x - w / 2 + u * w;
+      // Cloth hangs from two pegs: a little belly between them, the hem curling out.
+      const belly = Math.sin(u * Math.PI) * 0.03 * (1 - v);
+      return [px, top - 0.01 - v * h + belly, Math.sin(v * 2.2 + u * 3) * 0.025 * v];
+    };
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+      const u0 = i / nx, u1 = (i + 1) / nx, v0 = j / ny, v1 = (j + 1) / ny;
+      if (!shape((u0 + u1) / 2, (v0 + v1) / 2)) continue;
+      b.partId = 1;
+      b.quad(P(u0, v1), P(u1, v1), P(u1, v0), P(u0, v0), c, MAT.wood);
+      b.quad(P(u1, v1), P(u0, v1), P(u0, v0), P(u1, v0), c, MAT.wood);
+      b.partId = 0;
+    }
+    for (const u of [0.08, 0.92]) b.box(x - w / 2 + u * w, top - 0.02, 0, 0.02, 0.07, 0.025, WOOD, MAT.wood);
+  };
+  const shirt = (u: number, v: number) => v < 0.32 || (u > 0.22 && u < 0.78);
+  const trousers = (u: number, v: number) => v < 0.25 || u < 0.45 || u > 0.55;
+  const full = () => true;
+  sheet(-1.9, 0.8, 0.72, CLOTH_OLIVE, shirt);
+  sheet(-1.05, 0.5, 0.95, CLOTH_KHAKI, trousers);
+  sheet(-0.4, 0.55, 0.5, CLOTH_WHITE, full);
+  sheet(0.35, 0.8, 0.7, CLOTH_WHITE, shirt);
+  sheet(1.05, 0.12, 0.3, CLOTH_OLIVE, full);
+  sheet(1.25, 0.12, 0.3, CLOTH_OLIVE, full);
+  sheet(1.85, 0.52, 0.98, CLOTH_OLIVE, trousers);
   return b.build();
 }
 
@@ -262,11 +303,13 @@ export function createNetMaterial() {
 export function createFireMaterial() {
   const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false });
   const state = userData('uFire', 'vec4');
-  const kind = attribute('aKind', 'float'); // 0 flame, 1 smoke
+  const kind = attribute('aKind', 'float'); // 0 flame, 1 smoke, 2 embers
   const strength = state.x;
   const t = time.add(state.w.mul(10));
   const p = positionGeometry;
   const up = uv().y;
+  const isSmoke = kind.greaterThan(0.5).and(kind.lessThan(1.5));
+  const isEmber = kind.greaterThan(1.5);
   m.positionNode = Fn(() => {
     // Smoke: rises, spreads, leans with the wind. Flame: a quick shiver, strongest at the tip.
     const rise = fract(t.mul(0.09).add(uv().x.mul(0.37)).add(state.w)).mul(5.5);
@@ -276,17 +319,27 @@ export function createFireMaterial() {
       state.z.mul(rise).mul(0.9),
     );
     const flame = vec3(sin(t.mul(9).add(p.y.mul(7))).mul(0.05).mul(up), 0, sin(t.mul(11).add(p.y.mul(5))).mul(0.05).mul(up));
-    return p.add(mix(flame, smoke, select(kind.greaterThan(0.5), float(1), float(0))));
+    return p.add(select(isSmoke, smoke, select(isEmber, vec3(0, 0, 0), flame.mul(strength))));
   })();
-  const flicker = sin(t.mul(13)).mul(0.12).add(sin(t.mul(7.3)).mul(0.1)).add(0.82);
-  const flameShape = smoothstep(1.0, 0.15, up).mul(smoothstep(0.0, 0.12, up)).mul(smoothstep(0.5, 0.1, abs(uv().x.sub(0.5))));
-  const flame = vec3(1.0, 0.52, 0.14).mul(flameShape.mul(flicker).mul(2.6)).mul(strength);
+  // Flame: a turbulent tongue, white-yellow at the root, orange, then red where it tears off into the dark.
+  const turb = mx_noise_float(vec3(uv().x.mul(3.2), up.mul(2.2).sub(t.mul(2.6)), state.w.mul(7).add(p.x.add(p.z).mul(2))));
+  const width = float(0.46).mul(pow(float(1).sub(up).max(0.001), 0.65));
+  const dx = abs(uv().x.sub(0.5).add(turb.mul(0.16).mul(up)));
+  const tongue = smoothstep(width, width.mul(0.25), dx).mul(smoothstep(0.0, 0.07, up)).mul(float(1).sub(smoothstep(0.35, 0.95, up.add(turb.mul(0.3)))));
+  const core = smoothstep(0.45, 0.0, up).mul(smoothstep(width.mul(0.7), 0.0, dx));
+  const flicker = sin(t.mul(13)).mul(0.1).add(sin(t.mul(7.3)).mul(0.08)).add(mx_noise_float(vec3(t.mul(3.1), state.w, 0)).mul(0.15)).add(0.85);
+  const flameCol = mix(vec3(1.0, 0.28, 0.04), vec3(1.0, 0.82, 0.45), core).mul(mix(float(0.6), float(1), smoothstep(0.9, 0.2, up))).mul(4.2);
+  // Embers: a glowing bed that breathes, hottest in the middle.
+  const r = length(uv().sub(vec2(0.5, 0.5))).mul(2);
+  const ember = smoothstep(1.0, 0.15, r).mul(mx_noise_float(vec3(uv().mul(9), t.mul(0.6))).mul(0.5).add(0.6)).clamp(0, 1);
+  const emberCol = mix(vec3(0.9, 0.12, 0.02), vec3(1.0, 0.5, 0.12), ember).mul(2.4);
   const smokeAge = fract(t.mul(0.09).add(uv().x.mul(0.37)).add(state.w));
   const puff = smoothstep(0.5, 0.1, length(uv().sub(vec2(0.5, 0.5)))).mul(float(1).sub(smokeAge)).mul(smoothstep(0.0, 0.12, smokeAge));
   // Smoke shows by day (when it is what the camera sees) and thins at night.
   const smoke = vec3(0.5, 0.5, 0.52).mul(puff).mul(0.5).mul(float(1.25).sub(strength));
-  m.colorNode = mix(flame, smoke, kind);
-  m.opacityNode = mix(flameShape.mul(flicker).mul(strength).clamp(0, 1), puff.mul(0.55).mul(float(1.25).sub(strength)).clamp(0, 1), kind);
+  m.colorNode = select(isSmoke, smoke, select(isEmber, emberCol.mul(strength.mul(0.8).add(0.2)), flameCol.mul(flicker).mul(strength)));
+  m.opacityNode = select(isSmoke, puff.mul(0.55).mul(float(1.25).sub(strength)).clamp(0, 1),
+    select(isEmber, ember.mul(strength.mul(0.7).add(0.3)).clamp(0, 1), tongue.mul(flicker).mul(strength).clamp(0, 1)));
   m.blending = THREE.NormalBlending;
   return m;
 }
@@ -305,8 +358,13 @@ export function buildFire(): THREE.BufferGeometry {
     idx.push(n, n + 1, n + 2, n, n + 2, n + 3);
     n += 4;
   };
-  // Three flame cards crossed at the centre.
-  for (let i = 0; i < 3; i++) card(0, 0, 0.08, 0, 0.62, 0.95, (i / 3) * Math.PI);
+  // The ember bed, lying on the ash.
+  for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]]) { pos.push((u - 0.5) * 1.0, 0.07, (v - 0.5) * 1.0); uvs.push(u, v); kind.push(2); }
+  idx.push(n, n + 2, n + 1, n, n + 3, n + 2); n += 4;
+  // Five flame tongues crossed at the centre, of different heights, and a couple of small ones off-centre.
+  for (let i = 0; i < 5; i++) card(0, 0, 0.06, 0, 0.62 - (i % 2) * 0.12, 0.95 - (i % 3) * 0.15, (i / 5) * Math.PI);
+  card(0, 0.18, 0.06, 0.08, 0.3, 0.45, 0.7);
+  card(0, -0.15, 0.06, -0.12, 0.28, 0.4, 2.1);
   // Six smoke puffs, each its own card, rising in turn.
   for (let i = 0; i < 6; i++) card(1, 0, 0.5, 0, 1.1, 1.1, (i / 6) * Math.PI);
   const g = new THREE.BufferGeometry();
