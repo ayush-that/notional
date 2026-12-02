@@ -8,6 +8,7 @@ import {
 import { MeshBuilder, MAT } from '../world/buildings';
 import { SoftShape } from './soft';
 import { lin, Rng } from '../lib/core.js';
+import { withModel } from './models';
 
 const STONE = lin(0x77736a);
 const LOG = lin(0x2a211a);
@@ -24,7 +25,12 @@ const CLOTH_KHAKI = lin(0x8f8160);
 const CANVAS_NET = lin(0x3c4426);
 
 // ---------------------------------------------------------------------------------------------- static props
+/** The fire's stones and logs, a real model once loaded (models.ts); the flame stays procedural. */
 export function buildCampfire(): THREE.BufferGeometry {
+  return withModel(buildCampfireShape(), 'campfire', { decoy: false, scale: 0.0095 });
+}
+
+function buildCampfireShape(): THREE.BufferGeometry {
   const s = new SoftShape();
   const rng = new Rng(7);
   // A ring of field stones, each its own size and lean, half sunk in the ash.
@@ -57,7 +63,12 @@ export function buildCampfire(): THREE.BufferGeometry {
   return s.build(0.022);
 }
 
+/** The unit's latrine: a row of three wooden privies once the model arrives. */
 export function buildLatrine(): THREE.BufferGeometry {
+  return withModel(buildLatrineShape(), 'outhouse', { decoy: false, scale: 1.35, copies: [[-1.45, -0.4, 0], [0, -0.4, 0], [1.45, -0.4, 0]] });
+}
+
+function buildLatrineShape(): THREE.BufferGeometry {
   const b = new MeshBuilder();
   b.frame(0, 0, 0, 0);
   // A screen of rough boards in a U, a bench with four seats, and the spoil heap with a shovel.
@@ -127,7 +138,20 @@ export function buildLaundry(): THREE.BufferGeometry {
   return b.build();
 }
 
+/** The fuel dump: clusters of drums under the net's poles once the model arrives. */
 export function buildFuel(): THREE.BufferGeometry {
+  return withModel(buildFuelShape(), 'fueldrums', { decoy: false, scale: 0.001, copies: [[-1.0, -0.5, 0.3], [0.45, -0.55, 2.1], [1.15, 0.25, 4.0]], extra: buildFuelPoles });
+}
+
+/** The four poles that carry the net, kept with the real drums. */
+function buildFuelPoles(): THREE.BufferGeometry {
+  const b = new MeshBuilder();
+  b.frame(0, 0, 0, 0);
+  for (const [x, z] of [[-1.75, -1.05], [1.75, -1.05], [-1.75, 0.0], [1.75, 0.0]]) b.cylinder(x, 0, z, 0.035, 1.45, 5, WOOD_DARK, MAT.wood);
+  return b.build();
+}
+
+function buildFuelShape(): THREE.BufferGeometry {
   const b = new MeshBuilder();
   b.frame(0, 0, 0, 0);
   for (let i = 0; i < 5; i++) b.cylinder(-1.3 + i * 0.64, 0, -0.55, 0.29, 0.88, 10, OD, MAT.wall);
@@ -497,5 +521,6 @@ export function createGhostMaterial() {
   const tint = userData('uTint', 'vec3');
   m.colorNode = tint;
   m.opacityNode = float(0.34).add(sin(positionWorld.y.mul(9).sub(time.mul(4))).mul(0.08));
+  m.userData.ghost = true;
   return m;
 }

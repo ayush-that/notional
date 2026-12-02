@@ -17,6 +17,7 @@ import { lin } from '../lib/core.js';
 import { SoftShape } from './soft';
 import { surface, tri, triNormal, detail } from './textures';
 import type { ToolId } from '../sim/missions';
+import { withModel, withDefaults, heapMask, type ModelOptions, type ModelId } from './models';
 
 const OD = lin(0x4b5331);
 const OD_DARK = lin(0x3a4128);
@@ -420,6 +421,8 @@ export function createDecoyMaterial() {
   const seamBend = vec3(0, 0, 0).add(n.mul(-0.4).mul(seam));
   const nn = normalize(mix(vec3(0, 1, 0), n, fill.mul(0.85).add(0.15)).add(crumple).add(weave).add(seamBend));
   m.normalNode = transformNormalToView(triNormal(rub.nor, p, nn, 0.9, rub.ready.mul(0.9)));
+  // Dissolves out where the real model dissolves in (models.ts).
+  m.maskNode = heapMask();
   return m;
 }
 
@@ -453,25 +456,40 @@ export interface Prototype {
   decoy: boolean;
 }
 
-const BUILDERS: [VehicleKind, () => THREE.BufferGeometry, boolean][] = [
-  ['sherman', buildSherman, true],
-  ['halftrack', buildHalftrack, true],
-  ['truck', buildTruck, true],
-  ['howitzer', buildHowitzer, true],
-  ['cub', buildCub, true],
-  ['soundtruck', buildSoundTruck, false],
-  ['dozer', buildDozer, false],
+/** The sound truck's loudspeaker rack and horns, to stand in the bed of the real truck. */
+function buildHorns(): THREE.BufferGeometry {
+  const b = new MeshBuilder();
+  b.frame(0, 0, 0, 0);
+  b.box(0, 1.42, -1.75, 1.9, 0.2, 2.6, OD_DARK, MAT.wall);
+  for (const x of [-0.6, 0, 0.6]) {
+    b.box(x, 1.95, -1.9, 0.06, 0.9, 0.06, STEEL, MAT.metal);
+    b.loftRound([{ z: -1.9, rx: 0.1, ry: 0.1, cy: 2.45 }, { z: -1.3, rx: 0.36, ry: 0.36, cy: 2.8 }], 10, STEEL, MAT.metal, false);
+    b.box(x, 1.85, -2.15, 0.5, 0.65, 0.5, lin(0x3d4430), MAT.wall);
+  }
+  b.box(0, 1.8, -3.0, 1.6, 0.5, 0.5, lin(0x3d4430), MAT.wall);
+  return b.build();
+}
+
+const BUILDERS: [VehicleKind, () => THREE.BufferGeometry, boolean, ModelId | null, ModelOptions?][] = [
+  ['sherman', buildSherman, true, 'sherman', { decoy: true }],
+  ['halftrack', buildHalftrack, true, 'halftrack', { decoy: true }],
+  ['truck', buildTruck, true, 'truck', { decoy: true }],
+  ['howitzer', buildHowitzer, true, null],
+  ['cub', buildCub, true, 'cub', { decoy: true }],
+  ['soundtruck', buildSoundTruck, false, 'truck', { decoy: false, extra: buildHorns }],
+  ['dozer', buildDozer, false, 'dozer', { decoy: false }],
 ];
 
 let cache: Map<VehicleKind, Prototype> | null = null;
 
-/** Every vehicle's geometry, each meshed the first time it is asked for. */
+/** Every vehicle's geometry, each meshed the first time it is asked for, showing its real model once loaded. */
 export function prototypes(): Map<VehicleKind, Prototype> {
   if (!cache) {
     cache = new Map();
-    for (const [kind, build, decoy] of BUILDERS) {
+    for (const [kind, build, decoy, model, opts] of BUILDERS) {
       let geometry: THREE.BufferGeometry | null = null;
-      cache.set(kind, { decoy, get geometry() { return (geometry ??= build()); } });
+      const make = () => (model && opts ? withModel(build(), model, opts) : withDefaults(build()));
+      cache.set(kind, { decoy, get geometry() { return (geometry ??= make()); } });
     }
   }
   return cache;
