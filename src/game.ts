@@ -341,6 +341,7 @@ export class Game {
     this.phaseTime = 0;
     this.setTool(null);
     this.ui.hideAll();
+    this.ui.setLesson(null);
     this.input.unlock();
     this.player.frozen = true;
     this.selected = null;
