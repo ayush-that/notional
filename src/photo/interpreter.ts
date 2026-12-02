@@ -322,7 +322,10 @@ export function interpret(report: SceneReport, photo: Photo, opts: { sunVisible:
   }
   const estimate = parts.length ? parts.join(', ') : 'nothing of military value';
   if (!real.length) notes.push('No vehicles identified in the area photographed.');
-  else notes.push(`Vehicles identified: ${counted.tank} tanks, ${counted.mech} half-tracks, ${counted.truck} trucks, ${counted.gun} field guns, ${counted.air} aircraft.`);
+  else {
+    const n = (k: number, one: string, many: string) => `${k} ${k === 1 ? one : many}`;
+    notes.push(`Vehicles identified: ${n(counted.tank, 'tank', 'tanks')}, ${n(counted.mech, 'half-track', 'half-tracks')}, ${n(counted.truck, 'truck', 'trucks')}, ${n(counted.gun, 'field gun', 'field guns')}, ${counted.air} aircraft.`);
+  }
   if (!shadowsUsable) notes.push('Diffuse light: no shadows cast. Shadow analysis not possible.');
   if (nettedCount) notes.push(`${nettedCount} vehicle${nettedCount > 1 ? 's are' : ' is'} under camouflage netting; type judged from the outline.`);
   if (shadedCount) notes.push(`${shadedCount} vehicle${shadedCount > 1 ? 's lie' : ' lies'} in shadow and cannot be examined.`);

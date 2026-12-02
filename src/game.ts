@@ -114,6 +114,7 @@ export class Game {
   private fpsAcc = 0;
   fps = 0;
   bootMs = 0;
+  private realDt = 0;
   timeScale = 1;
   paused = false;
   hud = true;
@@ -123,8 +124,14 @@ export class Game {
   /** The player asked to see the first-night lesson again. */
   private replayLesson = false;
 
+  /** Boot progress, 0 to 1, for the loading screen. */
+  onProgress: (fraction: number) => void = () => {};
+  /** Milliseconds from the start of boot to the end of each stage. */
+  bootStages: Record<string, number> = {};
+
   async init() {
     const started = performance.now();
+    const stage = (name: string, fraction: number) => { this.bootStages[name] = Math.round(performance.now() - started); this.onProgress(fraction); };
     const params = new URLSearchParams(location.search);
     this.hud = params.get('hud') !== '0';
     const { renderer, info } = await createRenderer({ forceWebGL: params.get('renderer') === 'webgl' });
@@ -143,7 +150,7 @@ export class Game {
     this.scene.add(this.crowd.group);
     this.ghostMat = createGhostMaterial();
     this.ui = new UI(document.body, this.audio, {
-      onBegin: () => { resetSave(); this.save = loadSave(); this.loadMission(0); this.enterBriefing(); },
+      onBegin: () => { const { settings } = this.save; resetSave(); this.save = loadSave(); this.save.settings = settings; writeSave(this.save); this.loadMission(0); this.enterBriefing(); },
       onContinue: () => { this.loadMission(this.nextMissionIndex()); this.enterBriefing(); },
       onPickMission: (i) => { this.loadMission(i); this.enterBriefing(); },
       onStartNight: () => this.beginNight(),
@@ -158,6 +165,7 @@ export class Game {
       onMenu: () => this.enterTitle(),
       onHelpSeen: () => { if (!this.save.seenHelp) { this.save.seenHelp = true; writeSave(this.save); } },
       onSkipLesson: () => this.lesson.stop(true),
+      onSettings: (v) => { this.save.settings = { ...v }; writeSave(this.save); this.audio.setVolume(v.volume); this.player.sensitivity = 0.0022 * v.sensitivity; },
       onReplayLesson: () => {
         if (this.phase === 'night' && this.missionIndex === 0) this.lesson.start();
         else this.replayLesson = true;
@@ -166,6 +174,7 @@ export class Game {
     this.ui.setVisible(this.hud);
     this.lesson = new Tutorial(this);
     this.audio.setVolume(this.save.settings.volume);
+    this.player.sensitivity = 0.0022 * this.save.settings.sensitivity;
 
     // Browsers only allow sound after a gesture.
     const wake = () => this.audio.start();
@@ -185,26 +194,36 @@ export class Game {
     this.renderer.domElement.addEventListener('mousedown', () => {
       if (this.phase === 'night' && this.player.mode === 'fp' && !this.input.locked) this.input.lock();
     });
+    stage('renderer', 0.1);
 
     await this.assets.load();
+    stage('assets', 0.3);
+    // Let the loading bar paint before the field is built (that part runs without a break).
+    await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
     const want = params.has('mission') ? Number(params.get('mission')) : this.nextMissionIndex();
     this.loadMission(want);
     this.enterTitle();
+    stage('world', 0.5);
 
     // Compile behind the loading screen, both shadow setups, so nothing hitches at dawn.
     this.step(0);
     await this.post.scenePass.compileAsync?.(renderer);
+    stage('post', 0.7);
     await renderer.compileAsync(this.scene, this.camera);
+    stage('compileNear', 0.8);
     this.lighting.setMode('wide');
     this.step(0);
     await renderer.compileAsync(this.scene, this.camera);
+    stage('compileWide', 0.95);
     this.lighting.setMode('near');
     this.atmosphere.refreshEnvironment();
+    stage('environment', 1);
 
     let last = performance.now();
     renderer.setAnimationLoop(() => {
       const now = performance.now();
-      const dt = Math.min((now - last) / 1000, 1 / 20);
+      this.realDt = Math.min((now - last) / 1000, 0.5);
+      const dt = Math.min(this.realDt, 1 / 20);
       last = now;
       if (!this.paused) this.step(dt * this.timeScale);
       this.render();
@@ -292,7 +311,7 @@ export class Game {
     const bx = Math.sin(moon.azimuth), bz = -Math.cos(moon.azimuth);
     const cx = p ? p.x - bx * 15 + bz * 3 : s.x, cz = p ? p.z - bz * 15 - bx * 3 : s.z;
     this.titleCam = { x: cx, z: cz, yaw: Math.atan2((p ? p.x : s.x) - cx, (p ? p.z : s.z) - cz) + 0.24 };
-    this.ui.showTitle({ unlocked: this.save.unlocked, records: this.save.missions });
+    this.ui.showTitle({ unlocked: this.save.unlocked, records: this.save.missions, settings: this.save.settings });
   }
 
   enterBriefing() {
@@ -339,6 +358,7 @@ export class Game {
     this.phaseTime = 0;
     this.setTool(null);
     this.ui.hideAll();
+    this.ui.setLesson(null);
     this.input.unlock();
     this.player.frozen = true;
     this.selected = null;
@@ -594,7 +614,8 @@ export class Game {
     if (input.hit('KeyP') && target) night.orderPump(target.id);
     if (input.hit('KeyN') && target) { if (!night.orderNet(target.id)) night.orderRedrape(target.id); }
     if ((input.hit('Delete') || input.hit('Backspace')) && this.selected) { night.remove(this.selected); this.selected = null; }
-    if (input.down('Enter')) this.endHold += dt;
+    // Real time, not the frame step (which is capped), so a slow frame rate does not stretch the hold.
+    if (input.down('Enter')) this.endHold += this.realDt;
     else this.endHold = 0;
     if (this.endHold > 1.1) { this.endHold = 0; this.endNight(); return; }
 

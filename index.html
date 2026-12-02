@@ -8,10 +8,18 @@
     <style>
       html, body { margin: 0; height: 100%; background: #05070d; overflow: hidden; }
       canvas { display: block; width: 100vw; height: 100vh; }
+      #loading { position: fixed; inset: 0; z-index: 50; background: #05070d; color: #e9e5db; font-family: 'Jost', 'Futura', 'Avenir Next', 'Helvetica Neue', sans-serif; transition: opacity 0.6s; }
+      #loading.done { opacity: 0; pointer-events: none; }
+      #loading .block { position: absolute; left: 8vw; bottom: 16vh; }
+      #loading h1 { font-weight: 500; font-size: clamp(48px, 5.6vw, 96px); line-height: 1; letter-spacing: 0.22em; margin: 0 0 28px -4px; }
+      #loading .bar { width: 240px; height: 1px; background: rgba(233, 229, 219, 0.18); }
+      #loading .bar i { display: block; height: 100%; width: 0; background: #e9e5db; transition: width 0.3s; }
+      #loading p { margin: 12px 0 0; font-size: 14px; font-weight: 300; color: rgba(233, 229, 219, 0.7); }
       #failure { position: fixed; inset: 0; display: grid; place-content: center; color: #d8cfb8; font: 16px/1.5 'Courier New', monospace; text-align: center; padding: 2rem; }
     </style>
   </head>
   <body>
+    <div id="loading"><div class="block"><h1>NOTIONAL</h1><div class="bar"><i></i></div><p>Loading the field…</p></div></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

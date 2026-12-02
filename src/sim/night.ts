@@ -1062,7 +1062,7 @@ export class Night {
       this.spawnWalker(f, 'farmer', 1, hz.from[0], hz.from[1]);
       f.path = this.nav.findPath(hz.from[0], hz.from[1], hz.to[0], hz.to[1]) ?? [hz.to];
       f.state = 'walking';
-      this.say('A lantern in the fields: a farmer is crossing toward the crossroads.', 'warn');
+      this.say(`A lantern in the fields: a farmer is crossing toward ${this.mission.claim.where}.`, 'warn');
       this.events.onFarmer?.();
     }
     if (f.state === 'walking') {

@@ -19,6 +19,7 @@ import { GreasePencil } from '../photo/greasepencil';
 import { RECON_ALTITUDE } from '../photo/recon';
 import { showHowTo, howToSeen } from './howto';
 import type { AudioEngine } from '../audio/audio';
+import { loadSave } from '../core/save';
 
 export interface LessonNote {
   /** 1-based step number, or 0 when the note is not part of a sequence. */
@@ -48,6 +49,7 @@ export interface UICallbacks {
   onHelpSeen(): void;
   onSkipLesson(): void;
   onReplayLesson(): void;
+  onSettings(settings: { volume: number; sensitivity: number }): void;
 }
 
 const EVIDENCE_NAME: Record<string, [string, string]> = {
@@ -212,7 +214,7 @@ export class UI {
   }
 
   // ============================================================================================ title
-  showTitle(progress: { unlocked: number; records: Record<string, { best: number; rating: string }> }) {
+  showTitle(progress: { unlocked: number; records: Record<string, { best: number; rating: string }>; settings: { volume: number; sensitivity: number } }) {
     this.hideAll();
     const s = this.screens.title;
     s.replaceChildren();
@@ -238,8 +240,21 @@ export class UI {
     ops.addEventListener('click', () => { this.audio.paper(); this.showMissions(progress); });
     const how = el('button', '', 'How to play');
     how.addEventListener('click', () => { this.audio.paper(); this.showHelp(false); });
-    add(nav, begin, ops, how);
-    add(block, nav);
+    const settings = { ...progress.settings };
+    const panel = el('div', 'settings');
+    const slider = (label: string, key: 'volume' | 'sensitivity', min: number, max: number) => {
+      const row = el('label', '', label);
+      const input = el('input');
+      Object.assign(input, { type: 'range', min: String(min), max: String(max), step: '0.05', value: String(settings[key]) });
+      input.addEventListener('input', () => { settings[key] = Number(input.value); this.cb.onSettings(settings); });
+      add(panel, add(row, input));
+    };
+    slider('Volume', 'volume', 0, 1);
+    slider('Mouse', 'sensitivity', 0.25, 2.5);
+    const set = el('button', '', 'Settings');
+    set.addEventListener('click', () => panel.classList.toggle('on'));
+    add(nav, begin, ops, how, set);
+    add(block, nav, panel);
     add(s, block, el('div', 'foot', 'HEADPHONES RECOMMENDED · THE GAME SAVES ITSELF IN THIS BROWSER'));
     s.classList.add('on');
   }
@@ -743,7 +758,12 @@ export class UI {
     const sup = (['campfire', 'latrine', 'laundry', 'fuel'] as const).filter((e) => result.support.required[e] > 0).map((e) => `${EVIDENCE_NAME[e][1]} ${result.support.present[e]}/${result.support.required[e]}`);
     if (sup.length) row('Bivouac evidence', sup.join(' · '));
     row('Listening posts', result.sound ? 'engine noise reported' : 'nothing heard');
-    row('Ground reports', result.vehicles.length && (result.notes.some((n) => n.includes('patrol')) ? 'patrol suspicious' : 'patrol found nothing') + (result.notes.some((n) => n.includes('farmer says the tanks are made of rubber')) ? ', farmer talks' : ''));
+    const said = (text: string) => result.notes.some((n) => n.includes(text));
+    const ground = [
+      mission.hazards.patrol && (said('patrol') ? 'patrol suspicious' : 'patrol found nothing'),
+      mission.hazards.farmer && (said('made of rubber') ? 'farmer talks' : said('many tanks') ? 'farmer believes it' : 'farmer saw nothing'),
+    ].filter(Boolean).join(', ');
+    row('Ground reports', ground || 'none');
     row('Deception achieved', `${Math.round(result.deception * 100)} %`, 'tot');
     add(paper, ledger);
     add(paper, el('div', 'rule'));
@@ -770,6 +790,34 @@ export class UI {
     add(foot, this.btn('Return to camp', '', () => this.cb.onMenu()));
     add(foot, this.btn('Repeat this night', '', () => this.cb.onRetry()));
     if (score >= INTERPRETER.score.pass && !isLast) add(foot, this.btn('Next operation', 'primary', () => this.cb.onNext()));
+    if (score >= INTERPRETER.score.pass && isLast) add(foot, this.btn('End of the campaign', 'primary', () => this.showEnding()));
+    add(paper, foot);
+    add(clip, paper);
+    add(s, clip);
+    s.classList.add('on');
+  }
+
+  /** The last page of the campaign: every operation's best night, and thanks. */
+  private showEnding() {
+    const s = this.debrief;
+    s.replaceChildren();
+    const clip = el('div', 'clipboard');
+    const paper = el('div', 'paper');
+    const head = el('div', 'debrief-head');
+    const hl = el('div');
+    add(hl, el('div', 'small', 'HEADQUARTERS, 23RD SPECIAL TROOPS'), el('div', 'op', 'The campaign is over'), el('div', 'small', 'Normandy and Brittany · August 1944'));
+    add(head, hl, el('div', 'stamp', 'Complete'));
+    add(paper, head, el('div', 'rule thick'));
+    add(paper, el('p', '', 'Six nights, six photographs. A few hundred men with rubber, paint and loudspeakers stood in for divisions that were somewhere else, and the Germans moved their reserves to meet them.'));
+    const ledger = el('div', 'ledger');
+    const records = loadSave().missions;
+    for (const m of MISSIONS) {
+      const r = records[m.id];
+      add(ledger, el('span', '', m.operation), el('b', '', r ? `${r.best} · ${r.rating}` : 'not played'));
+    }
+    add(paper, ledger, el('div', 'hand', 'Thank you for playing NOTIONAL.'));
+    const foot = el('div', 'debrief-foot');
+    add(foot, this.btn('Return to camp', 'primary', () => this.cb.onMenu()));
     add(paper, foot);
     add(clip, paper);
     add(s, clip);

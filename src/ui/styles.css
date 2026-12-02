@@ -125,6 +125,10 @@ h1, h2, h3 { margin: 0; font-weight: 500; }
 #screen-title nav button:first-child { color: var(--light); }
 #screen-title nav button:hover, #screen-title nav button:focus-visible { color: var(--light); outline: none; text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 1px; }
 #screen-title nav button[disabled] { opacity: 0.35; cursor: default; }
+#screen-title .settings { display: none; margin-top: 8px; font-size: 14px; color: rgba(233, 229, 219, 0.78); }
+#screen-title .settings.on { display: grid; gap: 6px; }
+#screen-title .settings label { display: grid; grid-template-columns: 70px 180px; align-items: center; }
+#screen-title .settings input { accent-color: var(--light); }
 #screen-title .foot { position: absolute; left: 8vw; bottom: 5vh; color: var(--light-soft); opacity: 0.6; font-size: 11px; letter-spacing: 0.08em; }
 
 .modal { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(4, 5, 9, 0.7); pointer-events: auto; }
