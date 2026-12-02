@@ -9,6 +9,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { lin } from '../lib/core.js';
 import { surface, triNormal, detail } from './textures';
+import { loadPeople, hasPerson, Person } from './people';
 
 export type SoldierKind = 'us' | 'farmer' | 'german';
 export type Pose = 'idle' | 'walk' | 'carry' | 'lift' | 'pump' | 'sit';
@@ -148,6 +149,8 @@ export class Crowd {
   private tints: Float32Array[] = [];
   private capacity: number;
   private t = 0;
+  /** Real figures by kind, reused frame to frame; kinds whose model has not loaded stay procedural. */
+  private people = new Map<SoldierKind, Person[]>();
 
   // Scratch objects, reused every frame.
   private root = new THREE.Matrix4();
@@ -189,6 +192,7 @@ export class Crowd {
       this.tints.push(tints);
       this.group.add(mesh);
     }
+    void loadPeople();
   }
 
   add(kind: SoldierKind, pose: Pose, x: number, z: number, yaw: number): SoldierState {
@@ -213,6 +217,7 @@ export class Crowd {
     const counts = new Array(PARTS.length).fill(0);
     const root = this.root, m = this.m, m2 = this.m2, rot = this.rot, tmp = this.tmp;
     const e = new THREE.Euler();
+    const used = new Map<SoldierKind, number>();
     for (const s of this.soldiers) {
       if (!s.active) continue;
       const u = UNIFORM[s.kind];
@@ -307,6 +312,23 @@ export class Crowd {
       };
       const at = (x: number, yy: number, z: number) => tmp.makeTranslation(x, yy, z);
       const rx = (a: number) => rot.makeRotationX(-a);
+      if (hasPerson(s.kind)) {
+        const n = used.get(s.kind) ?? 0;
+        used.set(s.kind, n + 1);
+        let pool = this.people.get(s.kind);
+        if (!pool) this.people.set(s.kind, (pool = []));
+        let person = pool[n];
+        if (!person) { person = Person.create(s.kind)!; pool.push(person); this.group.add(person.object); }
+        person.pose(s.x, y + hip + bob, s.z, s.yaw, { lean, roll, headPitch, spread, thighL, thighR, kneeL, kneeR, armL, armR, elbowL, elbowR });
+        if (s.kind !== 'us' && (s.pose === 'walk' || s.pose === 'idle')) {
+          const h = person.handPosition();
+          m.makeRotationY(s.yaw).setPosition(h.x, h.y - 0.13, h.z);
+          put(14, m.premultiply(m2.copy(root).invert()), s.kind === 'farmer' ? 1 : 0.6);
+        }
+        if (s.kind === 'us') put(15, m.makeRotationZ(0.42).setPosition(0.02, 0.42, -0.22));
+        else if (s.kind === 'german') put(15, m.makeRotationZ(0.5).setPosition(-0.05, 0.42, -0.2));
+        continue;
+      }
       put(0, at(0, 0.4, 0));
       put(1, m.makeRotationX(-headPitch).setPosition(0, 0.82, 0.01));
       put(2, m.makeRotationX(-headPitch).setPosition(0, 0.95, 0));
@@ -339,6 +361,7 @@ export class Crowd {
         put(15, m.makeRotationZ(0.42).setPosition(0.02, 0.4, -0.29));
       } else if (s.kind === 'german') put(15, m.makeRotationZ(0.5).setPosition(-0.05, 0.42, -0.17));
     }
+    for (const [kind, pool] of this.people) pool.forEach((p, i) => { p.object.visible = i < (used.get(kind) ?? 0); });
     for (let i = 0; i < this.meshes.length; i++) {
       const mesh = this.meshes[i];
       mesh.count = counts[i];
