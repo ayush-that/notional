@@ -130,10 +130,17 @@ const hook = {
 
 (window as any).__notional = hook;
 
+const loading = document.getElementById('loading');
+const bar = loading?.querySelector('i');
+game.onProgress = (f) => { if (bar) bar.style.width = `${Math.round(f * 100)}%`; };
+
 game.init().then(() => {
   hook.ready = true;
+  loading?.classList.add('done');
+  setTimeout(() => loading?.remove(), 700);
   if (params.has('phase')) void hook.phase(params.get('phase') as Phase, params.has('mission') ? Number(params.get('mission')) : undefined);
 }).catch((error) => {
+  loading?.remove();
   console.error(error);
   (window as any).__notionalError = String(error?.stack ?? error);
   const box = document.createElement('div');
