@@ -30,7 +30,7 @@ export function drawFieldMap(canvas: HTMLCanvasElement, layout: Layout, mission:
   ctx.clearRect(0, 0, w, h);
   ctx.fillStyle = '#d9cead';
   ctx.fillRect(0, 0, w, h);
-  // The sheet: grain of the paper and a soft tea stain where a mug stood on it.
+  // The grain of the sheet.
   const tooth = document.createElement('canvas');
   tooth.width = tooth.height = 128;
   const tc = tooth.getContext('2d')!;
@@ -43,9 +43,7 @@ export function drawFieldMap(canvas: HTMLCanvasElement, layout: Layout, mission:
   ctx.fillStyle = ctx.createPattern(tooth, 'repeat')!;
   ctx.fillRect(0, 0, w, h);
   ctx.restore();
-  ctx.strokeStyle = 'rgba(140, 100, 50, 0.09)';
-  ctx.lineWidth = 2.5;
-  ctx.beginPath(); ctx.arc(w * 0.84, h * 0.86, Math.min(w, h) * 0.07, 0.3, Math.PI * 1.85); ctx.stroke();
+
 
   // Grid: hundred-metre squares, lettered west to east and numbered north to south.
   ctx.strokeStyle = 'rgba(45, 74, 110, 0.28)';
@@ -202,17 +200,6 @@ export function drawFieldMap(canvas: HTMLCanvasElement, layout: Layout, mission:
   ctx.fillText('CAMP', X(camp.x) + 10, Y(camp.z) + 4);
   ctx.beginPath(); ctx.arc(X(sp.x), Y(sp.z), 3, 0, Math.PI * 2); ctx.fill();
   ctx.fillText('YOU', X(sp.x) + 6, Y(sp.z) + 12);
-
-  // Fold creases: the sheet has lived in a map case.
-  ctx.strokeStyle = 'rgba(255, 250, 235, 0.4)'; ctx.lineWidth = 1.2;
-  ctx.beginPath(); ctx.moveTo(w / 2 + 0.6, 0); ctx.lineTo(w / 2 + 0.6, h); ctx.moveTo(0, h / 2 + 0.6); ctx.lineTo(w, h / 2 + 0.6); ctx.stroke();
-  ctx.strokeStyle = 'rgba(70, 52, 28, 0.2)';
-  ctx.beginPath(); ctx.moveTo(w / 2 - 0.6, 0); ctx.lineTo(w / 2 - 0.6, h); ctx.moveTo(0, h / 2 - 0.6); ctx.lineTo(w, h / 2 - 0.6); ctx.stroke();
-  ctx.fillStyle = 'rgba(42, 37, 31, 0.7)';
-  ctx.font = `9px ${TYPE}`;
-  ctx.textAlign = 'right';
-  ctx.fillText('Traced by S-2 from air cover · not to be taken forward', w - 10, h - 6);
-  ctx.textAlign = 'left';
 
   // Compass and scale.
   const cx = w - 30, cy = 34;

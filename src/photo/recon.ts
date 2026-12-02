@@ -139,11 +139,11 @@ export class Recon {
 // shows, highlights bleed (halation), the negative carries dust, hairs and transport scratches, and the
 // camera's frame mask leaves a black rebate with fiducial marks and the data strip burned in.
 
-const STENCIL = '"Stardos Stencil", Impact, "Arial Narrow Bold", sans-serif';
+const NUMERALS = 'Jost, Futura, "Helvetica Neue", sans-serif';
 const MONO = '"Courier Prime", "Courier New", monospace';
 if (typeof document !== 'undefined' && document.fonts) {
   void document.fonts.load(`26px ${MONO}`);
-  void document.fonts.load(`bold 60px ${STENCIL}`);
+  void document.fonts.load(`500 60px ${NUMERALS}`);
 }
 
 function mulberry(seed: number) {
@@ -354,7 +354,7 @@ function develop(canvas: HTMLCanvasElement, seed: number, info: PrintInfo, altit
   ctx.filter = 'blur(0.8px)';
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
-  ctx.font = `bold ${Math.round(size * 0.04)}px ${STENCIL}`;
+  ctx.font = `500 ${Math.round(size * 0.034)}px ${NUMERALS}`;
   ctx.fillStyle = 'rgba(240,236,224,0.88)';
   ctx.fillText(frame.padStart(4, '0'), b * 2.1, size - b * 1.6);
   ctx.restore();

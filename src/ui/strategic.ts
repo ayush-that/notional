@@ -61,7 +61,7 @@ const ALLIED: [string, number, number, 'a' | 'i'][] = [
 
 const TYPE = '"Courier Prime", "Courier New", Courier, monospace';
 const HAND = 'Caveat, "Bradley Hand", "Segoe Print", "Marker Felt", cursive';
-const STENCIL = '"Stardos Stencil", Impact, "Arial Narrow Bold", sans-serif';
+const UIF = 'Jost, Futura, "Helvetica Neue", sans-serif';
 
 /** A sheet of map paper: warm stock with fibre and the odd foxing spot, made once and reused. */
 let paperTile: HTMLCanvasElement | null = null;
@@ -188,22 +188,14 @@ export class StrategicMap {
     edge.addColorStop(1, 'rgba(80,60,30,0.28)');
     c.fillStyle = edge;
     c.fillRect(0, 0, w, h);
-    // Fold lines: the sheet has been folded in four to fit a map case.
-    c.strokeStyle = 'rgba(255,250,235,0.35)'; c.lineWidth = 1.2;
-    c.beginPath(); c.moveTo(w / 2 + 0.5, 0); c.lineTo(w / 2 + 0.5, h); c.moveTo(0, h / 2 + 0.5); c.lineTo(w, h / 2 + 0.5); c.stroke();
-    c.strokeStyle = 'rgba(60,45,25,0.18)';
-    c.beginPath(); c.moveTo(w / 2 - 0.8, 0); c.lineTo(w / 2 - 0.8, h); c.moveTo(0, h / 2 - 0.8); c.lineTo(w, h / 2 - 0.8); c.stroke();
-    // Title cartouche.
-    c.fillStyle = 'rgba(226, 216, 190, 0.92)';
-    c.fillRect(18, 16, 380, 66);
-    c.strokeStyle = '#2a251f'; c.lineWidth = 1.6; c.strokeRect(18, 16, 380, 66);
-    c.lineWidth = 0.7; c.strokeRect(22, 20, 372, 58);
-    c.fillStyle = '#2a251f';
-    c.font = `bold 23px ${STENCIL}`;
-    c.fillText('NORMANDY AND BRITTANY', 32, 46);
-    c.font = `12px ${TYPE}`;
-    c.fillText('Situation map · German and Allied dispositions', 32, 64);
-    c.fillText('August 1944 · SECRET', 32, 76);
+    // Title, set plainly in the corner of the sheet.
+    c.fillStyle = '#1e1b17';
+    c.font = `500 22px ${UIF}`;
+    c.fillText('Normandy and Brittany', 32, 46);
+    c.font = `13px ${UIF}`;
+    c.fillStyle = 'rgba(30,27,23,0.7)';
+    c.fillText('German and Allied dispositions, August 1944', 32, 66);
+    c.fillStyle = '#1e1b17';
     // Scale: 100 km, or 20 when the map has closed in.
     const km = ((this.k > 500 ? 20 : 100) / 111.2) * this.k;
     c.lineWidth = 1.5; c.strokeStyle = '#2a251f';
