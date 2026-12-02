@@ -8,6 +8,7 @@
 // See ASSETS.md for the ids, the formats and the prompts used to generate the files.
 import * as THREE from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 export interface AssetEntry {
   /** The id the game asks for, e.g. `sherman_decoy`. */
@@ -30,6 +31,7 @@ export class Assets {
   manifest: AssetManifest = { version: 1, assets: [] };
   private models = new Map<string, THREE.Object3D>();
   private textures = new Map<string, THREE.Texture>();
+  private clips = new Map<string, THREE.AnimationClip[]>();
   /** Ids that were listed but could not be loaded; the game carries on with the procedural version. */
   failed: string[] = [];
 
@@ -45,6 +47,8 @@ export class Assets {
     }
     const base = new URL('assets/', document.baseURI).href;
     const loader = new GLTFLoader();
+    // Models may be meshopt-compressed (the extension's own decoder, no wasm file to fetch).
+    loader.setMeshoptDecoder(MeshoptDecoder);
     await Promise.all(this.manifest.assets.map(async (entry) => {
       try {
         if (entry.type === 'gltf') {
@@ -53,6 +57,7 @@ export class Assets {
           if (entry.scale) root.scale.setScalar(entry.scale);
           root.traverse((o: any) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
           this.models.set(entry.id, root);
+          this.clips.set(entry.id, gltf.animations);
         } else if (entry.type === 'texture') {
           const tex = await new THREE.TextureLoader().loadAsync(base + entry.url);
           tex.colorSpace = THREE.SRGBColorSpace;
@@ -80,5 +85,10 @@ export class Assets {
 
   texture(id: string): THREE.Texture | null {
     return this.textures.get(id) ?? null;
+  }
+
+  /** Animation clips of a rigged model (the names the game plays, e.g. `walk`), or none. */
+  animations(id: string): THREE.AnimationClip[] {
+    return this.clips.get(id) ?? [];
   }
 }
