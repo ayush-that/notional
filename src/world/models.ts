@@ -174,13 +174,13 @@ export function instanceModels(protos: Map<string, Proto>, placements: Placement
 // ------------------------------------------------------------------ vegetation and farm props
 export interface FoliageProto { parts: { geometry: THREE.BufferGeometry; material: THREE.Material }[] }
 
-const FOLIAGE: Record<string, { file: string; fit: 'height' | 'box'; tint?: number }> = {
+const FOLIAGE: Record<string, { file: string; fit: 'height' | 'box'; tint?: number; cut?: number }> = {
   oak_a: { file: 'oak_a.glb', fit: 'height' },
-  oak_a_far: { file: 'oak_a_lod1.glb', fit: 'height' },
   oak_b: { file: 'oak_b.glb', fit: 'height' },
-  oak_b_far: { file: 'oak_b_lod1.glb', fit: 'height' },
+  oak_a_far: { file: 'oak_a_lod1.glb', fit: 'height', tint: 0.6, cut: 0.25 },
+  oak_b_far: { file: 'oak_b_lod1.glb', fit: 'height', tint: 0.6, cut: 0.25 },
   poplar: { file: 'poplar.glb', fit: 'height', tint: 0.62 },
-  poplar_far: { file: 'poplar_lod1.glb', fit: 'height', tint: 0.62 },
+  poplar_far: { file: 'poplar_lod1.glb', fit: 'height', tint: 0.5, cut: 0.25 },
   bush_a: { file: 'hedge_bush_a.glb', fit: 'box' },
   bush_b: { file: 'hedge_bush_b.glb', fit: 'box' },
 };
@@ -220,7 +220,7 @@ function thinCards(src: THREE.BufferGeometry, keep: number, grow: number) {
   return r;
 }
 
-function normaliseFoliage(fit: 'height' | 'box', root: THREE.Object3D, tint = 0.82): FoliageProto {
+function normaliseFoliage(fit: 'height' | 'box', root: THREE.Object3D, tint = 0.82, cut = 0.5): FoliageProto {
   root.updateMatrixWorld(true);
   const parts: FoliageProto['parts'] = [];
   root.traverse((o: any) => {
@@ -242,7 +242,8 @@ function normaliseFoliage(fit: 'height' | 'box', root: THREE.Object3D, tint = 0.
     p.geometry.applyMatrix4(m);
     p.geometry.computeBoundingSphere();
     const mat = p.material as THREE.MeshStandardMaterial;
-    if (mat.alphaTest > 0 || mat.transparent) { mat.transparent = false; mat.alphaTest = 0.5; mat.side = THREE.DoubleSide; }
+    // Far copies cut out at a lower alpha, so their thinned cards don't fade away in the smaller mip levels.
+    if (mat.alphaTest > 0 || mat.transparent) { mat.transparent = false; mat.alphaTest = cut; mat.side = THREE.DoubleSide; }
     // Leaves and bark are matte; converted spec/gloss sets came in shiny and pale under the moon.
     mat.metalness = 0;
     mat.metalnessMap = null;
@@ -262,7 +263,7 @@ export function loadFoliageModels(): Promise<Map<string, FoliageProto>> {
   foliagePending = Promise.all(Object.entries(FOLIAGE).map(([key, def]) =>
     loader.loadAsync(`${base}assets/models/world/${def.file}`)
       .then((gltf) => {
-        const proto = normaliseFoliage(def.fit, gltf.scene, def.tint);
+        const proto = normaliseFoliage(def.fit, gltf.scene, def.tint, def.cut);
         if (def.fit === 'box') {
           // A bocage hedge is denser than any garden bush: fill each one with a second, turned copy of its leaves.
           for (const p of proto.parts) {

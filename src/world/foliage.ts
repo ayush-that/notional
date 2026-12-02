@@ -289,6 +289,7 @@ export class Foliage {
     }
     this.lastFocus = { x: 1e9, z: 1e9 };
     this.setFocus(this.focus.x, this.focus.z, this.focus.wide);
+    this.setShadowMode(this.focus.wide);
   }
 
   private meshes(b: Bucket) {
@@ -334,7 +335,9 @@ export class Foliage {
       const cast = wide || tier === 0 || tier === 2;
       b.leaves.castShadow = cast;
       if (b.trunk) b.trunk.castShadow = wide || tier === 0;
-      for (const m of b.parts ?? []) m.castShadow = cast;
+      // Distant hedges throw their shadow from the closed crown inside; the thinned cards would only add cost.
+      const cards = key.startsWith('b') && tier === 1;
+      for (const m of b.parts ?? []) m.castShadow = cast && !(cards && m !== b.leaves);
     }
   }
 

@@ -58,8 +58,10 @@ export class World {
     loadFoliageModels().then((plants) => {
       if (this.disposed) return;
       this.foliage.useModels((bush, species, variant, tier) => {
+        // Beyond the middle distance the procedural closed crowns read better than any thinned card model.
+        if (tier > 1) return null;
+        if (bush) return plants.get(`bush_${variant % 2 ? 'b' : 'a'}${tier > 0 ? '_far' : ''}`) ?? null;
         const far = tier > 0 ? '_far' : '';
-        if (bush) return tier < 2 ? plants.get(`bush_${variant % 2 ? 'b' : 'a'}${far}`) ?? null : null;
         if (species === 'poplar') return plants.get(`poplar${far}`) ?? null;
         if (species === 'oak' || species === 'beech' || species === 'birch') return plants.get(`oak_${variant % 2 ? 'b' : 'a'}${far}`) ?? null;
         return null;
