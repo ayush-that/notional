@@ -2,6 +2,7 @@
 // (wristwatch, clipboard of tools, message pad, prompt card), the plane's viewfinder, the light table where
 // the photograph is marked up, the staff map, and the after-action report.
 import './styles.css';
+import './lesson.css';
 import { el, add, typeInto, sleep, clockText, spanText } from './dom';
 import { Wristwatch } from './watch';
 import { drawFieldMap } from './fieldmap';
@@ -16,6 +17,17 @@ import type { Interpretation } from '../photo/interpreter';
 import type { PhotoResult } from '../photo/recon';
 import { GreasePencil } from '../photo/greasepencil';
 import type { AudioEngine } from '../audio/audio';
+
+export interface LessonNote {
+  /** 1-based step number, or 0 when the note is not part of a sequence. */
+  index: number;
+  total: number;
+  title: string;
+  body: string;
+  skippable: boolean;
+  /** 'top' over the field, 'side' in the corner beside the light table or the report. */
+  place?: 'top' | 'side';
+}
 
 export interface UICallbacks {
   onBegin(): void;
@@ -32,6 +44,8 @@ export interface UICallbacks {
   onRetry(): void;
   onMenu(): void;
   onHelpSeen(): void;
+  onSkipLesson(): void;
+  onReplayLesson(): void;
 }
 
 const EVIDENCE_NAME: Record<string, [string, string]> = {
@@ -60,6 +74,7 @@ export class UI {
   private vfSvg: SVGSVGElement;
   private vfCaption: HTMLElement;
   private flashEl: HTMLElement;
+  private lesson: HTMLElement;
   private analysis: HTMLElement;
   private outcome: HTMLElement;
   private debrief: HTMLElement;
@@ -141,6 +156,11 @@ export class UI {
     this.buildViewfinder();
     addEventListener('resize', () => this.buildViewfinder());
 
+    // ---- the first-night lesson card
+    this.lesson = el('div', 'paper');
+    this.lesson.id = 'lesson';
+    this.root.append(this.lesson);
+
     // ---- light table
     this.analysis = this.screens.analysis;
     this.outcome = this.screens.outcome;
@@ -149,6 +169,22 @@ export class UI {
     this.flashEl = el('div');
     this.flashEl.id = 'flash';
     this.root.append(this.flashEl);
+  }
+
+  /** Shows the lesson card, or hides it with null. */
+  setLesson(note: LessonNote | null) {
+    if (!note) { this.lesson.classList.remove('on'); return; }
+    this.lesson.replaceChildren();
+    this.lesson.classList.toggle('side', note.place === 'side');
+    const head = el('div', 'step');
+    add(head, el('span', '', note.total ? `FIRST NIGHT · ${note.index} OF ${note.total}` : 'FIRST NIGHT'));
+    if (note.skippable) {
+      const skip = el('button', '', 'skip the lesson');
+      skip.addEventListener('click', () => { this.audio.click(); this.cb.onSkipLesson(); });
+      add(head, skip);
+    }
+    add(this.lesson, head, el('div', 'title', note.title), el('div', 'body', note.body));
+    this.lesson.classList.add('on');
   }
 
   setVisible(v: boolean) {
@@ -263,6 +299,7 @@ export class UI {
     for (const [k, v] of rows) { add(keys, el('kbd', '', k), el('span', '', v)); }
     add(paper, keys);
     const foot = el('div', 'debrief-foot');
+    if (!first) add(foot, this.btn('Show the first-night lesson', '', () => { this.help.classList.remove('on'); this.cb.onReplayLesson(); }));
     add(foot, this.btn(first ? 'Take the field' : 'Close', 'primary', () => { this.help.classList.remove('on'); this.cb.onHelpSeen(); }));
     add(paper, foot);
     add(clip, paper);

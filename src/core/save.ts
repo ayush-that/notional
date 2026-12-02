@@ -16,12 +16,14 @@ export interface SaveData {
   missions: Record<string, MissionRecord>;
   settings: { volume: number; sensitivity: number };
   seenHelp: boolean;
+  /** The first-night lesson has been finished or skipped. */
+  lessonDone: boolean;
 }
 
 const KEY = 'notional.save.v1';
 
 function blank(): SaveData {
-  return { version: 1, unlocked: 1, missions: {}, settings: { volume: 0.7, sensitivity: 1 }, seenHelp: false };
+  return { version: 1, unlocked: 1, missions: {}, settings: { volume: 0.7, sensitivity: 1 }, seenHelp: false, lessonDone: false };
 }
 
 let memory: SaveData | null = null;

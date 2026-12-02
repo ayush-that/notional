@@ -60,6 +60,8 @@ const hook = {
   orderNet: (id: number) => game.night.orderNet(id),
   orderPump: (id: number) => game.night.orderPump(id),
   setTool: (t: ToolId | null) => game.setTool(t),
+  /** Starts (or stops, with false) the first-night lesson. */
+  lesson: (on = true, step = 0) => { if (on) game.lesson.start(step); else game.lesson.stop(false); },
   inventory: () => ({ ...game.night.inventory }),
 
   setClock: (minutes: number) => { game.clock.minutes = minutes; },

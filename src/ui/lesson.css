@@ -1,0 +1,39 @@
+/* The first-night lesson card: a slip of paper pinned at the top of the screen while the lesson runs. */
+#lesson {
+  position: absolute;
+  left: 50%;
+  top: 14px;
+  transform: translateX(-50%) rotate(-0.5deg);
+  width: min(430px, 40vw);
+  padding: 10px 16px 10px;
+  pointer-events: auto;
+  display: none;
+  z-index: 4;
+}
+#lesson.on { display: block; animation: slip 0.3s ease-out; }
+/* Over the light table and the report: out of the way, in the corner. */
+#lesson.side { left: auto; right: 3vw; top: auto; bottom: 4vh; width: min(300px, 21vw); transform: rotate(0.6deg); }
+#lesson .step {
+  font-size: 10.5px;
+  letter-spacing: 0.18em;
+  color: var(--red);
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  border-bottom: 1px solid rgba(42, 37, 31, 0.4);
+  padding-bottom: 3px;
+  margin-bottom: 5px;
+}
+#lesson .step button {
+  background: none;
+  border: none;
+  font: inherit;
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  color: var(--ink-soft);
+  text-decoration: underline;
+  padding: 0;
+}
+#lesson .step button:hover, #lesson .step button:focus-visible { color: var(--red); outline: none; }
+#lesson .title { font-family: var(--hand); font-size: 22px; line-height: 1.1; color: var(--red); margin-bottom: 2px; }
+#lesson .body { font-size: 13.5px; line-height: 1.38; }

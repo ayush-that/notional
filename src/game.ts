@@ -17,6 +17,7 @@ import { Night, type Placed } from './sim/night';
 import { TOOLS } from './sim/tools';
 import { INTERPRETER } from './sim/interpreter.config';
 import { solveMission } from './sim/solver';
+import { Tutorial } from './sim/tutorial';
 import { Input } from './core/input';
 import { Player } from './player';
 import { Crowd } from './entities/soldiers';
@@ -106,6 +107,9 @@ export class Game {
   timeScale = 1;
   paused = false;
   hud = true;
+  lesson!: Tutorial;
+  /** The player asked to see the first-night lesson again. */
+  private replayLesson = false;
 
   async init() {
     const started = performance.now();
@@ -141,8 +145,14 @@ export class Game {
       onRetry: () => { this.loadMission(this.missionIndex); this.enterBriefing(); },
       onMenu: () => this.enterTitle(),
       onHelpSeen: () => { if (!this.save.seenHelp) { this.save.seenHelp = true; writeSave(this.save); } },
+      onSkipLesson: () => this.lesson.stop(true),
+      onReplayLesson: () => {
+        if (this.phase === 'night' && this.missionIndex === 0) this.lesson.start();
+        else this.replayLesson = true;
+      },
     });
     this.ui.setVisible(this.hud);
+    this.lesson = new Tutorial(this);
     this.audio.setVolume(this.save.settings.volume);
 
     // Browsers only allow sound after a gesture.
@@ -198,7 +208,13 @@ export class Game {
     return Math.min(this.save.unlocked - 1, MISSIONS.length - 1);
   }
 
+  /** Writes the save to the browser's local storage. */
+  persist() {
+    writeSave(this.save);
+  }
+
   loadMission(index: number) {
+    this.lesson?.stop(false);
     if (this.night) this.night.dispose();
     if (this.world) this.world.dispose();
     this.missionIndex = clamp(index, 0, MISSIONS.length - 1);
@@ -240,6 +256,7 @@ export class Game {
   enterTitle() {
     this.phase = 'title';
     this.phaseTime = 0;
+    this.ui.setLesson(null);
     this.input.unlock();
     this.player.frozen = true;
     // A moonlit hour, if the night has a moon, and a tank going up in the field between the camp and the objective.
@@ -266,6 +283,7 @@ export class Game {
   enterBriefing() {
     this.phase = 'briefing';
     this.phaseTime = 0;
+    this.ui.setLesson(null);
     this.clock.minutes = this.mission.start;
     this.input.unlock();
     this.player.frozen = true;
@@ -285,6 +303,11 @@ export class Game {
     this.phaseTime = 0;
     this.night.live = true;
     this.player.frozen = false;
+    // The first night teaches itself.
+    if (this.missionIndex === 0 && (!this.save.lessonDone || this.replayLesson)) {
+      this.replayLesson = false;
+      this.lesson.start();
+    }
     this.ui.showHud(this.mission);
     this.ui.setTools(this.mission, this.night.inventory, this.tool);
     this.ui.setWatch(this.clock.minutes, this.mission.dawn);
@@ -349,6 +372,7 @@ export class Game {
     const sunVisible = p.keyIntensity >= 1.5 && Math.abs(p.keyAzimuth - p.sunAzimuth) < 1e-6;
     this.result = interpret(this.night.report(sun), this.photo!, { sunVisible });
     this.score = Math.round(this.result.deception * 100);
+    this.lesson.showAnalysis();
     void this.ui.showAnalysis(this.photo!, this.result, this.mission).then(() => this.enterOutcome());
   }
 
@@ -356,6 +380,7 @@ export class Game {
     if (this.phase !== 'analysis') return;
     this.phase = 'outcome';
     this.phaseTime = 0;
+    this.ui.setLesson(null);
     void this.ui.showOutcome(this.mission, this.result!).then(() => this.enterDebrief());
   }
 
@@ -365,6 +390,7 @@ export class Game {
     this.phaseTime = 0;
     const opened = recordResult(this.save, this.missionIndex, this.score, (INTERPRETER.score.bands.find((b) => this.score >= b.min) ?? INTERPRETER.score.bands[INTERPRETER.score.bands.length - 1]).name);
     this.audio.stamp();
+    this.lesson.showDebrief();
     this.ui.showDebrief(this.mission, this.result!, this.score, opened, this.missionIndex === MISSIONS.length - 1);
   }
 
@@ -588,6 +614,7 @@ export class Game {
     night.lamps = this.sky.params.lamps;
     night.update(simDt, minutes);
     this.crowd.update(simDt, (x, z) => L.heightAt(x, z));
+    this.lesson.update(dt);
 
     // The HUD.
     ui.setWatch(this.clock.minutes, this.mission.dawn);
