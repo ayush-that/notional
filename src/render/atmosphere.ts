@@ -14,9 +14,10 @@ import * as THREE from 'three/webgpu';
 import {
   Fn, vec2, vec3, vec4, float, exp, abs, select, max, min, dot, mix, pow, smoothstep, length, normalize,
   positionWorld, positionLocal, cameraPosition, positionWorldDirection, output, texture, time, fract, floor, sin, step,
-  cameraProjectionMatrix, modelViewMatrix, cross, sqrt,
+  cameraProjectionMatrix, modelViewMatrix, cross, sqrt, equirectUV, luminance,
 } from 'three/tsl';
 import { g } from '../lib/globals.js';
+import { loadHDRI } from './assets';
 
 /** Shared with the post chain: 0 by day, 1 deep in the night (drives the scotopic shift and the grain). */
 export const LOOK = { night: g(0), boost: g(0) };
@@ -265,8 +266,47 @@ export function createAtmosphere({ renderer, scene, textures, haze = 35 }: any) 
   scene.background = new THREE.Color(0x000000);
 
   // Environment light from the same sky, refreshed as the hour changes.
+  // Real skies for the environment light: a starlit night and a dawn HDRI (assets/manifest.json), each
+  // scaled to the procedural sky's brightness and turned so its brightest point sits on the sun's bearing.
+  // They only add the uneven, photographic radiance a real sky has; the procedural sky stays in charge.
+  const hdriBlank = new THREE.DataTexture(new Uint16Array([0, 0, 0, 15360]), 1, 1, THREE.RGBAFormat, THREE.HalfFloatType);
+  hdriBlank.needsUpdate = true;
+  const hdri = {
+    night: { node: texture(hdriBlank), mean: 1, peakU: 0.5, weight: g(0), gain: g(0), shift: g(0) },
+    dawn: { node: texture(hdriBlank), mean: 1, peakU: 0.5, weight: g(0), gain: g(0), shift: g(0) },
+  };
+  const hdriSample = (h: typeof hdri.night, dir: any) => {
+    const uv0 = equirectUV(dir);
+    return h.node.sample(vec2(fract(uv0.x.add(h.shift)), uv0.y)).rgb.mul(h.gain);
+  };
   const envScene = new THREE.Scene();
-  envScene.backgroundNode = skyEnvironment(positionWorldDirection);
+  envScene.backgroundNode = Fn(() => {
+    const dir = positionWorldDirection;
+    const proc = skyEnvironment(dir).toVar();
+    const wn = hdri.night.weight, wd = hdri.dawn.weight;
+    return proc.mul(float(1).sub(wn).sub(wd)).add(hdriSample(hdri.night, dir).mul(wn)).add(hdriSample(hdri.dawn, dir).mul(wd));
+  })();
+  for (const name of ['night', 'dawn'] as const) {
+    loadHDRI(name).then((t) => {
+      if (!t) return;
+      const h = hdri[name];
+      const { data, width, height } = t.image as any;
+      let sum = 0, n = 0, peak = -1;
+      for (let y = 0; y < height; y += 2) {
+        // Rows run bottom to top in the decoded data; only the sky half counts.
+        const up = y / height;
+        for (let x = 0; x < width; x += 2) {
+          const i = (y * width + x) * 4;
+          const l = 0.2126 * THREE.DataUtils.fromHalfFloat(data[i]) + 0.7152 * THREE.DataUtils.fromHalfFloat(data[i + 1]) + 0.0722 * THREE.DataUtils.fromHalfFloat(data[i + 2]);
+          if (up > 0.5) { sum += l; n++; }
+          if (up > 0.5 && l > peak) { peak = l; h.peakU = x / width; }
+        }
+      }
+      h.mean = Math.max(1e-4, sum / Math.max(1, n));
+      h.node.value = t;
+      lastEnvKey = '';
+    });
+  }
   const pmrem = new THREE.PMREMGenerator(renderer);
   let envTarget: any = null;
   let lastEnvKey = '';
@@ -328,6 +368,18 @@ export function createAtmosphere({ renderer, scene, textures, haze = 35 }: any) 
     u.mistLight.value.copy(p.keyColor).multiplyScalar(p.keyIntensity * (p.keyColor === p.sunColor ? 0.03 : 0.05) * Math.min(1, Math.max(0, (p.keyElevation + 2) / 6)))
       .add(tmpColor.copy(p.hemiSky).multiplyScalar(p.hemiIntensity * 0.018));
     LOOK.boost.value = Math.max(0, Math.min(1, ((p.exposureBoost ?? 1) - 1) / 1.3));
+    // HDRI blend: the night sky after dusk, the dawn sky from first light until the sun is well up.
+    const el = p.sunElevation;
+    tmpColor.copy(p.skyZenith).add(p.skyMid).add(p.skyHorizonAway).multiplyScalar(1 / 3);
+    const skyLum = 0.2126 * tmpColor.r + 0.7152 * tmpColor.g + 0.0722 * tmpColor.b;
+    hdri.night.weight.value = 0.55 * Math.max(0, Math.min(1, (-6 - el) / 6));
+    hdri.dawn.weight.value = 0.5 * Math.max(0, Math.min(1, (el + 7) / 5)) * Math.max(0, Math.min(1, (24 - el) / 12));
+    for (const h of [hdri.night, hdri.dawn]) {
+      h.gain.value = skyLum / h.mean;
+      // Turn the HDRI so its brightest point lies on the key light's bearing (kit azimuth -> equirect u).
+      const uTarget = (Math.PI / 2 - p.keyAzimuth) / (Math.PI * 2) + 0.5;
+      h.shift.value = h.peakU - uTarget;
+    }
     LOOK.night.value = 1 - Math.max(0, Math.min(1, (p.sunElevation + 9) / 10));
   }
 
