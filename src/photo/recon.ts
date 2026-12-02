@@ -23,11 +23,13 @@ export interface PrintInfo {
   film?: string;
 }
 
+/** Height of the camera above the ground at the centre of the photograph, metres. */
+export const RECON_ALTITUDE = 330;
+
 export class Recon {
-  /** Height of the camera above the ground at the centre of the photograph. */
-  altitude = 430;
+  altitude = RECON_ALTITUDE;
   /** Pixels along each side of the photograph. */
-  size = 1536;
+  size = 2048;
   /** Things that must not appear in the photograph (the placement ghost, map markers). */
   hide: THREE.Object3D[] = [];
   /** What the darkroom prints along the frame edge. Set before `capture` for a dated print. */

@@ -16,6 +16,7 @@ import type { Placed, Message } from '../sim/night';
 import type { Interpretation } from '../photo/interpreter';
 import type { PhotoResult } from '../photo/recon';
 import { GreasePencil } from '../photo/greasepencil';
+import { RECON_ALTITUDE } from '../photo/recon';
 import type { AudioEngine } from '../audio/audio';
 
 export interface LessonNote {
@@ -544,7 +545,7 @@ export class UI {
     };
     text(x, y - 12, 'BILD 18 / 36');
     text(x + side, y - 12, 'f = 150 mm · 1/500 s', 'end');
-    text(x + side, y + side + 22, 'HÖHE 430 m', 'end');
+    text(x + side, y + side + 22, `HÖHE ${Math.round(RECON_ALTITUDE)} m`, 'end');
   }
 
   /** @param alpha 0 hides the viewfinder, 1 shows it fully. */
