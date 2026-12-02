@@ -18,6 +18,7 @@ import { ThinMaterial } from '../lib/shading.js';
 import { SPECIES, Geo, card, grow, solid, leafTexture, barkMaterial, leafMaterial } from '../lib/trees.js';
 import { Rng, lin } from '../lib/core.js';
 import { Layout, pointAt } from './layout';
+import { surface } from '../render/assets';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
@@ -191,9 +192,10 @@ export class Foliage {
     // Materials and prototypes.
     const treeMaps = { conifer: leafTexture('conifer', seed + 1), broadleaf: leafTexture('broadleaf', seed + 2) };
     const bushMap = bushTexture(seed + 3);
+    const bark = surface('bark');
     for (const [name, spec] of Object.entries(SPECIES_TABLE)) {
       this.materials.set(name, {
-        bark: barkMaterial(spec),
+        bark: barkMaterial(spec, bark),
         cards: leafMaterial(spec, treeMaps[spec.kind === 'conifer' ? 'conifer' : 'broadleaf'], atmosphere, wind),
         solid: leafMaterial(spec, treeMaps[spec.kind === 'conifer' ? 'conifer' : 'broadleaf'], atmosphere, wind, true),
       });

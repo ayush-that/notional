@@ -1,0 +1,16 @@
+{
+  "textures": {
+    "grass":  { "source": "polyhaven:leafy_grass",          "tile": 2.6, "diff": "assets/tex/leafy_grass_diff_2k.jpg",          "nor": "assets/tex/leafy_grass_nor_2k.jpg",          "arm": "assets/tex/leafy_grass_arm_1k.jpg",          "fallback": "procedural" },
+    "lane":   { "source": "polyhaven:muddy_tracks",         "tile": 3.2, "diff": "assets/tex/muddy_tracks_diff_2k.jpg",         "nor": "assets/tex/muddy_tracks_nor_2k.jpg",         "arm": "assets/tex/muddy_tracks_arm_1k.jpg",         "fallback": "procedural" },
+    "road":   { "source": "polyhaven:gravel_road",          "tile": 3.0, "diff": "assets/tex/gravel_road_diff_2k.jpg",          "nor": "assets/tex/gravel_road_nor_2k.jpg",          "arm": "assets/tex/gravel_road_arm_1k.jpg",          "fallback": "procedural" },
+    "bank":   { "source": "polyhaven:brown_mud_leaves_01",  "tile": 2.4, "diff": "assets/tex/brown_mud_leaves_01_diff_2k.jpg",  "nor": "assets/tex/brown_mud_leaves_01_nor_2k.jpg",  "arm": "assets/tex/brown_mud_leaves_01_arm_1k.jpg",  "fallback": "procedural" },
+    "street": { "source": "polyhaven:cobblestone_floor_08", "tile": 2.8, "diff": "assets/tex/cobblestone_floor_08_diff_2k.jpg", "nor": "assets/tex/cobblestone_floor_08_nor_2k.jpg", "arm": "assets/tex/cobblestone_floor_08_arm_1k.jpg", "fallback": "procedural" },
+    "stone":  { "source": "polyhaven:rustic_stone_wall_02", "tile": 2.2, "diff": "assets/tex/rustic_stone_wall_02_diff_2k.jpg", "nor": "assets/tex/rustic_stone_wall_02_nor_2k.jpg", "arm": "assets/tex/rustic_stone_wall_02_arm_1k.jpg", "fallback": "procedural" },
+    "roof":   { "source": "polyhaven:roof_slates_02",       "tile": 2.0, "diff": "assets/tex/roof_slates_02_diff_2k.jpg",       "nor": "assets/tex/roof_slates_02_nor_2k.jpg",       "arm": "assets/tex/roof_slates_02_arm_1k.jpg",       "fallback": "procedural" },
+    "bark":   { "source": "polyhaven:bark_brown_02",        "tile": 1.0, "diff": "assets/tex/bark_brown_02_diff_2k.jpg",        "nor": "assets/tex/bark_brown_02_nor_2k.jpg",        "arm": "assets/tex/bark_brown_02_arm_1k.jpg",        "fallback": "procedural" }
+  },
+  "hdri": {
+    "night": { "source": "polyhaven:rogland_clear_night", "file": "assets/hdri/rogland_clear_night_1k.hdr", "fallback": "procedural sky" },
+    "dawn":  { "source": "polyhaven:kiara_1_dawn",        "file": "assets/hdri/kiara_1_dawn_1k.hdr",        "fallback": "procedural sky" }
+  }
+}

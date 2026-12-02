@@ -20,7 +20,14 @@ export interface RendererInfo {
 }
 
 export async function createRenderer({ forceWebGL = false }: { forceWebGL?: boolean } = {}) {
-  const renderer = new THREE.WebGPURenderer({ antialias: false, powerPreference: 'high-performance', forceWebGL });
+  // Photo-scanned ground blends several texture sets on top of four shadow cascades; ask for the adapter's real
+  // sampler limit (most GPUs give 32 to 48) instead of the WebGPU default of 16.
+  const requiredLimits: Record<string, number> = {};
+  try {
+    const adapter = !forceWebGL && await (navigator as any).gpu?.requestAdapter({ powerPreference: 'high-performance' });
+    if (adapter) requiredLimits.maxSampledTexturesPerShaderStage = Math.min(48, adapter.limits.maxSampledTexturesPerShaderStage);
+  } catch { /* the defaults will do */ }
+  const renderer = new THREE.WebGPURenderer({ antialias: false, powerPreference: 'high-performance', forceWebGL, requiredLimits } as any);
   await renderer.init();
   const isWebGPU = (renderer.backend as any).isWebGPUBackend === true;
   const adapterInfo = (renderer.backend as any).device?.adapterInfo;

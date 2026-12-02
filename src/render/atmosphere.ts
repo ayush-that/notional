@@ -325,7 +325,7 @@ export function createAtmosphere({ renderer, scene, textures, haze = 35 }: any) 
     u.groundBounce.value.copy(p.hemiGround).multiplyScalar(0.8);
     u.bounce.value.copy(p.keyColor).multiplyScalar(p.keyIntensity * 0.036 * Math.min(1, Math.max(0, (p.keyElevation + 1) / 2)));
     u.groundFill.value = p.groundFill;
-    u.mistLight.value.copy(p.keyColor).multiplyScalar(p.keyIntensity * 0.05 * Math.min(1, Math.max(0, (p.keyElevation + 2) / 6)))
+    u.mistLight.value.copy(p.keyColor).multiplyScalar(p.keyIntensity * (p.keyColor === p.sunColor ? 0.03 : 0.05) * Math.min(1, Math.max(0, (p.keyElevation + 2) / 6)))
       .add(tmpColor.copy(p.hemiSky).multiplyScalar(p.hemiIntensity * 0.018));
     LOOK.boost.value = Math.max(0, Math.min(1, ((p.exposureBoost ?? 1) - 1) / 1.3));
     LOOK.night.value = 1 - Math.max(0, Math.min(1, (p.sunElevation + 9) / 10));

@@ -14,6 +14,7 @@ import {
 import { SunlitGroundMaterial } from '../lib/groundlight.js';
 import { lin, smoothstep as ss } from '../lib/core.js';
 import { Layout, HALF, GRID, CELL } from './layout';
+import { surface, type Surface } from '../render/assets';
 
 const srgb = (v: number) => (v <= 0.0031308 ? v * 12.92 : 1.055 * Math.pow(v, 1 / 2.4) - 0.055);
 const toByte = (v: number) => Math.max(0, Math.min(255, Math.round(srgb(Math.max(0, Math.min(1, v))) * 255)));
@@ -146,7 +147,6 @@ export function createGroundMaterial({ textures, atmosphere, maps }: any) {
   const u = atmosphere.uniforms;
   const material = new SunlitGroundMaterial({ roughness: 1, metalness: 0 });
   const noise = texture(textures.noise);
-  const slopes = texture(textures.normal);
   const xz = positionWorld.xz;
   const mapUv = xz.add(HALF).div(HALF * 2);
   const baked = texture(maps.color, mapUv);
@@ -174,69 +174,75 @@ export function createGroundMaterial({ textures, atmosphere, maps }: any) {
     return mix(c, vec3(...GROUND.forest), wood);
   })();
 
+  // Photo-scanned ground (assets/manifest.json). Each layer is sampled twice, the second time rotated and
+  // shifted, and the two are blended by a broad noise, so no repeat can be seen. Grass and bare field soil
+  // are divided by their own average colour and multiplied by the baked field colour: the fields keep their
+  // palette (the planning map depends on it) and gain real texture; far off the mips fall back to the palette.
+  const layers = {
+    grass: surface('grass'), lane: surface('lane'), street: surface('street'), bank: surface('bank'),
+  };
+  const mask = smoothstep(0.32, 0.68, noise.sample(xz.div(19)).r);
+  const rot = (v: any) => vec2(v.x.mul(0.8).sub(v.y.mul(0.6)), v.x.mul(0.6).add(v.y.mul(0.8)));
+  const unrot = (v: any) => vec2(v.x.mul(0.8).add(v.y.mul(0.6)), v.y.mul(0.8).sub(v.x.mul(0.6)));
+  const uvA = (s: Surface) => xz.div(s.tile);
+  const uvB = (s: Surface) => rot(xz.div(s.tile * 1.21)).add(vec2(0.37, 0.71));
+  const memo = new Map<any, any>();
+  const once = (key: any, make: () => any) => { if (!memo.has(key)) memo.set(key, make()); return memo.get(key); };
+  // One texture node per map, sampled through .sample() so both lookups share one binding and one sampler.
+  const node = (t: THREE.Texture) => once(t.uuid, () => texture(t));
+  const pick = (s: Surface, map: 'diff') => once(s[map], () => mix(node(s[map]).sample(uvA(s)), node(s[map]).sample(uvB(s)), mask));
+  const pickNormal = (s: Surface) => once(s.nor, () => {
+    const a = node(s.nor).sample(uvA(s)).xy.mul(2).sub(1);
+    const b = unrot(node(s.nor).sample(uvB(s)).xy.mul(2).sub(1));
+    return mix(a, b, mask);
+  });
+  const mean = (s: Surface) => s.mean;
+  const near = smoothstep(380, 40, positionView.z.negate());
+
   const albedo = Fn(() => {
     const grass = baked.a;
-    const c = mix(farFields, baked.rgb, inside).toVar();
-    const n2 = noise.sample(xz.div(2));
-    const n8 = noise.sample(xz.div(8));
+    const field = mix(farFields, baked.rgb, inside).toVar();
     const n32 = noise.sample(xz.div(32));
     const n256 = noise.sample(xz.div(256));
     const turnedA = noise.sample(vec2(xz.x.add(xz.y.mul(2)), xz.x.mul(2).sub(xz.y)).div(512));
     const turnedB = noise.sample(vec2(xz.x.mul(3).sub(xz.y), xz.x.add(xz.y.mul(3))).div(256));
-
     // Broad drifts of tone so no field reads as one flat colour.
-    c.mulAssign(n256.r.sub(0.5).mul(0.4).add(1));
-    c.mulAssign(n32.g.sub(0.5).mul(0.2).add(1));
-    c.mulAssign(turnedB.g.sub(0.5).mul(0.28).add(1));
-
-    // Grass: tufts and shadowed gaps, straw showing through in irregular patches, green in damp hollows.
-    const tuft = n8.g.sub(0.5).mul(0.75).add(n2.b.sub(0.5).mul(0.8));
-    c.mulAssign(float(1).add(tuft.mul(grass)));
+    field.mulAssign(n256.r.sub(0.5).mul(0.4).add(1));
+    field.mulAssign(n32.g.sub(0.5).mul(0.2).add(1));
+    field.mulAssign(turnedB.g.sub(0.5).mul(0.28).add(1));
     const strawed = turnedB.r.mul(0.62).add(turnedA.g.mul(0.38));
-    c.assign(mix(c, c.mul(vec3(1.34, 1.16, 0.68)), smoothstep(0.5, 0.72, strawed).mul(grass).mul(0.6)));
-    const green = smoothstep(0.53, 0.72, turnedA.r).mul(grass).mul(0.5);
-    c.assign(mix(c, c.mul(vec3(0.74, 0.9, 0.62)), green));
-
-    // Tussocks and thin places a few metres across, which still read at half a kilometre.
+    field.assign(mix(field, field.mul(vec3(1.3, 1.14, 0.7)), smoothstep(0.5, 0.72, strawed).mul(grass).mul(0.5)));
     const tussock = noise.sample(vec2(xz.x.add(xz.y), xz.y.sub(xz.x)).div(64)).b;
-    const thin = noise.sample(vec2(xz.x.mul(2).add(xz.y), xz.y.mul(2).sub(xz.x)).div(128)).g;
-    c.mulAssign(float(1).add(tussock.sub(0.5).mul(grass).mul(0.55)));
-    c.assign(mix(c, c.mul(vec3(0.68, 0.66, 0.55)), smoothstep(0.58, 0.74, thin).mul(grass).mul(0.6)));
+    field.mulAssign(float(1).add(tussock.sub(0.5).mul(grass).mul(0.45)));
 
-    // Hedge banks: bare earth and roots between the shrubs.
-    const bankSoil = smoothstep(0.35, 0.75, n8.g.mul(0.6).add(bank.mul(0.6)));
-    c.assign(mix(c, vec3(...GROUND.bank).mul(n2.b.add(0.6)), bankSoil.mul(bank).mul(0.75)));
-
-    // Roads: clods and pebbles, wheel ruts darker than the crown.
-    const soil = max(road, bank.mul(0.5));
-    const pebble = noise.sample(xz.div(4)).a;
-    c.mulAssign(mix(float(1), pebble.mul(0.3).add(0.86), soil));
-    c.mulAssign(float(1).add(n2.a.sub(0.5).mul(soil).mul(0.4)));
-
-    // Hard standing: cobbles and gravel.
-    // Cell borders are the joints (dark), the cell middles are the stones (light).
-    const cobble = noise.sample(xz.div(6)).a;
-    const stones = smoothstep(0.5, 0.22, cobble);
-    c.mulAssign(mix(float(1), stones.mul(0.26).add(0.82), hard));
-    c.mulAssign(float(1).add(n8.b.sub(0.5).mul(hard).mul(0.35)));
+    const detail = (s: Surface, k = 1) => mix(vec3(1), pick(s, 'diff').rgb.div(max(mean(s), vec3(0.02))), near.mul(k));
+    const turf = field.mul(detail(layers.grass));
+    const soil = field.mul(detail(layers.bank, 0.9));
+    const c = mix(soil, turf, smoothstep(0.15, 0.75, grass)).toVar();
+    // Lanes: real ruts and puddled mud, nudged toward the baked lane colour.
+    const lane = mix(pick(layers.lane, 'diff').rgb, baked.rgb.mul(detail(layers.lane)), float(0.45).add(near.oneMinus().mul(0.55)));
+    c.assign(mix(c, lane, road));
+    const street = mix(pick(layers.street, 'diff').rgb, baked.rgb.mul(detail(layers.street)), float(0.35).add(near.oneMinus().mul(0.65)));
+    c.assign(mix(c, street, hard));
+    const bankSoil = mix(pick(layers.bank, 'diff').rgb, baked.rgb.mul(detail(layers.bank)), 0.4);
+    c.assign(mix(c, bankSoil, bank.mul(0.85)));
 
     // Seen close, the soil between the blades lies in their shade.
     const under = grass.mul(smoothstep(75, 24, positionView.z.negate()));
-    c.mulAssign(mix(vec3(1), vec3(0.6, 0.62, 0.5), under));
-
+    c.mulAssign(mix(vec3(1), vec3(0.62, 0.64, 0.52), under));
     c.mulAssign(float(1).sub(wet.mul(0.45)));
     return c;
   })();
   material.colorNode = albedo;
-  material.roughnessNode = float(1).sub(wet.mul(0.5));
+
+  material.roughnessNode = float(0.95).sub(wet.mul(0.5));
 
   material.normalNode = Fn(() => {
-    const near = smoothstep(320, 30, positionView.z.negate());
-    const a = slopes.sample(xz.div(8)).xy.sub(0.5);
-    const b = slopes.sample(xz.div(64)).xy.sub(0.5);
-    const rough = float(0.55).add(hard.mul(0.9));
+    // WebGPU allows 16 samplers per shader and the shadow cascades, sky light and mist take seven, so the
+    // lanes borrow the bank's mud normals.
+    const t = mix(pickNormal(layers.bank), pickNormal(layers.grass), smoothstep(0.15, 0.75, baked.a).mul(float(1).sub(road)).mul(float(1).sub(hard)));
     const n = normalGeometry.toVar();
-    n.addAssign(vec3(a.x, 0, a.y).mul(near).mul(rough).add(vec3(b.x, 0, b.y).mul(rough).mul(0.55)));
+    n.addAssign(vec3(t.x, 0, t.y.negate()).mul(near).mul(0.9));
     // Standing grass catches a low sun on its sides, so lean the shading toward it.
     n.addAssign(vec3(sunFlat.x, 0, sunFlat.y).mul(baked.a.mul(0.33)));
     return transformNormalToView(normalize(n));

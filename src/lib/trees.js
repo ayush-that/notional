@@ -7,7 +7,7 @@ import * as THREE from 'three/webgpu';
 import {
   Fn, vec3, vec4, float, attribute, texture, uv, positionLocal, normalize, mix, smoothstep, sin, instanceIndex, hash,
   transformNormalToView, max, fwidth, positionWorld, cameraPosition, dot, pow, normalGeometry, positionGeometry,
-  dFdx, dFdy, length, log2,
+  dFdx, dFdy, length, log2, vec2, normalMap,
 } from 'three/tsl';
 import { ThinMaterial } from './shading.js';
 import { Rng, lin } from './core.js';
@@ -274,12 +274,22 @@ export function solid(spec, seed) {
 }
 
 // ------------------------------------------------------------------ materials
-export function barkMaterial(spec) {
+export function barkMaterial(spec, barkSet = null) {
   const m = new THREE.MeshStandardNodeMaterial({ roughness: 0.95 });
   const base = new THREE.Color(spec.bark);
   // Darker toward the root, with vertical streaks.
   m.colorNode = vec3(base.r, base.g, base.b).mul(mix(float(0.55), float(1), smoothstep(0, 0.4, uv().y)))
     .mul(sin(uv().x.mul(43).add(sin(uv().y.mul(17)).mul(2))).mul(0.12).add(0.94));
+  if (barkSet) {
+    // Photo-scanned bark, divided by its own average so each species keeps its colour.
+    const buv = uv().mul(vec2(2, 9));
+    const mean = barkSet.mean;
+    m.colorNode = m.colorNode.mul(texture(barkSet.diff, buv).rgb.div(mean));
+    const arm = texture(barkSet.arm, buv);
+    m.roughnessNode = arm.g;
+    m.aoNode = arm.r;
+    m.normalNode = normalMap(texture(barkSet.nor, buv), vec2(1.2));
+  }
   return m;
 }
 
