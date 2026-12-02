@@ -590,8 +590,10 @@ export class Game {
       const ray = this.viewRay(ndcX, ndcY);
       placeAt = this.groundPoint(ray, onFoot ? 26 : 900);
       if (placeAt && onFoot) {
-        const d = Math.hypot(placeAt.x - player.x, placeAt.z - player.z);
-        if (d < 3.2) { const k = 3.2 / Math.max(d, 0.01); placeAt = { x: player.x + (placeAt.x - player.x) * k, z: player.z + (placeAt.z - player.z) * k }; }
+        // Keep the whole footprint in front of the man, so looking down never puts him inside it.
+        const t = TOOLS[this.tool];
+        const min = Math.max(3.2, Math.hypot(t.length, t.width) / 2 + 1.5);
+        if (Math.hypot(placeAt.x - player.x, placeAt.z - player.z) < min) placeAt = { x: player.x + Math.sin(player.yaw) * min, z: player.z + Math.cos(player.yaw) * min };
       }
       if (placeAt) {
         const rot = (onFoot ? player.yaw : 0) + this.ghostRot;
