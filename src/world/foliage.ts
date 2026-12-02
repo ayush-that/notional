@@ -173,7 +173,7 @@ export class Foliage {
 
     // Hedgerows: a bush every couple of metres along each hedge, its height wandering so the top is never level.
     for (const h of layout.hedges) {
-      for (let s = 1.0; s < h.length; s += 2.25) {
+      for (let s = 0.8; s < h.length; s += 1.75) {
         const p = pointAt(h.pts, s);
         const x = p.x + (rng.next() - 0.5) * 0.6, z = p.z + (rng.next() - 0.5) * 0.6;
         if (Math.abs(x) > 212 || Math.abs(z) > 212) continue;
@@ -181,7 +181,7 @@ export class Foliage {
         const tall = 2.7 + 1.5 * (0.5 + 0.5 * layout.noise.noise2(x / 37 + 4, z / 37)) + rng.next() * 0.5;
         this.items.push({
           x, y: layout.heightAt(x, z) - 0.25, z, yaw: -p.heading + (rng.next() - 0.5) * 0.5,
-          sx: 3.3 * swell * (0.92 + rng.next() * 0.2), sy: tall, sz: 2.5 * (0.9 + rng.next() * 0.3),
+          sx: 3.1 * swell * (0.92 + rng.next() * 0.2), sy: tall, sz: 2.8 * (0.9 + rng.next() * 0.3),
           species: 'bush', variant: rng.int(0, 2), bush: true,
         });
       }

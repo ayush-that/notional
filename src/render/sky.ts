@@ -14,35 +14,35 @@ const COLOR_KEYS = [
 // `el` is the sun's elevation in degrees.
 const KEYS: any[] = [
   {
-    el: -18, sunIntensity: 0, hemiIntensity: 3.6, groundFill: 1.0, fogDensity: 0.0011, valleyDensity: 0.006, exposure: 2.0,
-    lamps: 1, cloudAmount: 0.34, glow: 0.25, stars: 1, moonIntensity: 0.9, envIntensity: 0.9,
-    sunColor: 0xff8a4a, skyZenith: 0x060c20, skyMid: 0x0d1836, skyHorizonSun: 0x1c2a50, skyHorizonAway: 0x15203f,
-    skyGlow: 0x2c3c6a, fogSun: 0x18223f, fogAway: 0x101930, hemiSky: 0x5672c0, hemiGround: 0x1e2740,
+    el: -18, sunIntensity: 0, hemiIntensity: 2.6, groundFill: 1.0, fogDensity: 0.0011, valleyDensity: 0.0075, exposure: 1.85,
+    lamps: 1, cloudAmount: 0.34, glow: 0.25, stars: 1, moonIntensity: 1.35, envIntensity: 0.9,
+    sunColor: 0xff8a4a, skyZenith: 0x070b16, skyMid: 0x0f1729, skyHorizonSun: 0x1e2840, skyHorizonAway: 0x161e33,
+    skyGlow: 0x2c3c6a, fogSun: 0x1b2236, fogAway: 0x121a2a, hemiSky: 0x5a6c9c, hemiGround: 0x1e2740,
     cloudLit: 0x3d4a74, cloudShade: 0x0b1124, moonColor: 0xc4d2f2,
   },
   {
-    el: -12, sunIntensity: 0, hemiIntensity: 3.6, groundFill: 1.0, fogDensity: 0.0011, valleyDensity: 0.0065, exposure: 1.95,
-    lamps: 1, cloudAmount: 0.34, glow: 0.4, stars: 0.95, moonIntensity: 0.9, envIntensity: 0.9,
-    sunColor: 0xff8a4a, skyZenith: 0x070d24, skyMid: 0x101c3c, skyHorizonSun: 0x2a3660, skyHorizonAway: 0x17223f,
-    skyGlow: 0x4a4674, fogSun: 0x1c2644, fogAway: 0x121b33, hemiSky: 0x5672c0, hemiGround: 0x1e2740,
+    el: -12, sunIntensity: 0, hemiIntensity: 2.6, groundFill: 1.0, fogDensity: 0.0011, valleyDensity: 0.008, exposure: 1.8,
+    lamps: 1, cloudAmount: 0.34, glow: 0.4, stars: 0.95, moonIntensity: 1.35, envIntensity: 0.9,
+    sunColor: 0xff8a4a, skyZenith: 0x080d1a, skyMid: 0x111a2e, skyHorizonSun: 0x283250, skyHorizonAway: 0x182036,
+    skyGlow: 0x4a4674, fogSun: 0x1e2640, fogAway: 0x141c2e, hemiSky: 0x5a6c9c, hemiGround: 0x1e2740,
     cloudLit: 0x414e78, cloudShade: 0x0c1226, moonColor: 0xc4d2f2,
   },
   {
-    el: -6, sunIntensity: 0, hemiIntensity: 3.2, groundFill: 1.0, fogDensity: 0.0011, valleyDensity: 0.007, exposure: 1.65,
-    lamps: 1, cloudAmount: 0.36, glow: 0.9, stars: 0.45, moonIntensity: 0.85, envIntensity: 0.55,
-    sunColor: 0xff7a3c, skyZenith: 0x101e46, skyMid: 0x263a6c, skyHorizonSun: 0x7c5a7c, skyHorizonAway: 0x26365e,
-    skyGlow: 0xb0607a, fogSun: 0x4a4668, fogAway: 0x243052, hemiSky: 0x34488a, hemiGround: 0x15161f,
+    el: -6, sunIntensity: 0, hemiIntensity: 2.4, groundFill: 1.0, fogDensity: 0.0011, valleyDensity: 0.008, exposure: 1.55,
+    lamps: 1, cloudAmount: 0.36, glow: 0.9, stars: 0.45, moonIntensity: 1.2, envIntensity: 0.55,
+    sunColor: 0xff7a3c, skyZenith: 0x0f1a36, skyMid: 0x22305a, skyHorizonSun: 0x7c5a7c, skyHorizonAway: 0x24304e,
+    skyGlow: 0xb0607a, fogSun: 0x4a4668, fogAway: 0x243052, hemiSky: 0x3a4a7e, hemiGround: 0x15161f,
     cloudLit: 0x6a5c84, cloudShade: 0x1c2444, moonColor: 0xc8d4f0,
   },
   {
-    el: -3, sunIntensity: 0.12, hemiIntensity: 2.0, groundFill: 1.0, fogDensity: 0.001, valleyDensity: 0.0075, exposure: 1.38,
+    el: -3, sunIntensity: 0.12, hemiIntensity: 2.0, groundFill: 1.0, fogDensity: 0.001, valleyDensity: 0.008, exposure: 1.38,
     lamps: 0.9, cloudAmount: 0.38, glow: 1.15, stars: 0.1, moonIntensity: 0.6, envIntensity: 0.6,
     sunColor: 0xff8448, skyZenith: 0x1c3262, skyMid: 0x4c5c8e, skyHorizonSun: 0xe2966a, skyHorizonAway: 0x3e4c7c,
     skyGlow: 0xff9458, fogSun: 0x8c7a8c, fogAway: 0x3c486e, hemiSky: 0x4c5e9a, hemiGround: 0x1d1c26,
     cloudLit: 0xc98a84, cloudShade: 0x343c60, moonColor: 0xd0d8f0,
   },
   {
-    el: 0, sunIntensity: 0.8, hemiIntensity: 2.1, groundFill: 0.95, fogDensity: 0.0009, valleyDensity: 0.008, exposure: 1.15,
+    el: 0, sunIntensity: 0.8, hemiIntensity: 2.1, groundFill: 0.95, fogDensity: 0.0009, valleyDensity: 0.009, exposure: 1.15,
     lamps: 0.6, cloudAmount: 0.4, glow: 1.35, stars: 0, moonIntensity: 0.3, envIntensity: 0.6,
     sunColor: 0xff8c4c, skyZenith: 0x2c4c86, skyMid: 0x7c88aa, skyHorizonSun: 0xffb070, skyHorizonAway: 0x6c7292,
     skyGlow: 0xff8a40, fogSun: 0xca9c86, fogAway: 0x5c668a, hemiSky: 0x6c7eb2, hemiGround: 0x2b2729,
@@ -126,7 +126,8 @@ export class Sky {
     p.stars *= (1 - smoothstep(0.1, 0.7, w.cloud)) * (1 - 0.7 * smoothstep(0.2, 0.9, w.fog));
     p.fogDensity *= 1 + 3.2 * w.fog;
     p.valleyDensity *= 1 + 5.5 * w.fog;
-    p.exposure = p.exposure * this.exposureBoost;
+    // game.ts multiplies the exposure by the boost itself; only report it here.
+    p.exposureBoost = this.exposureBoost;
 
     // The key light: the sun once it is near the horizon, otherwise the moon if it is up and bright.
     const moonBrightness = moonPhase * smoothstep(0, 11, mel) * (1 - 0.75 * overcast);

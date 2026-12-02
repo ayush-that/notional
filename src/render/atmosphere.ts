@@ -18,6 +18,9 @@ import {
 } from 'three/tsl';
 import { g } from '../lib/globals.js';
 
+/** Shared with the post chain: 0 by day, 1 deep in the night (drives the scotopic shift and the grain). */
+export const LOOK = { night: g(0), boost: g(0) };
+
 export function createAtmosphere({ renderer, scene, textures, haze = 35 }: any) {
   const u = {
     sunDir: g(new THREE.Vector3(0, 0.15, 1)), // true direction toward the sun (may dip below the horizon)
@@ -53,7 +56,15 @@ export function createAtmosphere({ renderer, scene, textures, haze = 35 }: any) 
     // The sun line: sunlight reaches only above `sunline` metres, rising toward the sun by `sunlineTilt` m per m,
     // over a ragged edge `sunlineSoft` m deep. Off by default (-1e5).
     sunline: g(-1e5), sunlineSoft: g(30), sunlineTilt: g(0),
+    // Ground mist: drifts, pools in the low ground and clings to the hedge banks (the world sets the map).
+    mistDrift: g(new THREE.Vector2()),
+    mistHalf: g(212),
+    mistHedge: g(1),
+    mistLight: g(new THREE.Color(0, 0, 0)),
   };
+  const blank = new THREE.DataTexture(new Uint8Array(4), 1, 1);
+  blank.needsUpdate = true;
+  const mistMap = texture(blank);
 
   /** Colour of the air looking along rd: what distant things fade into. */
   const hazeColor = Fn(([rd]: [any]) => {
@@ -94,17 +105,40 @@ export function createAtmosphere({ renderer, scene, textures, haze = 35 }: any) 
     return vec4(hazeColor(rd), dot(T, vec3(1 / 3)));
   });
 
+  const noiseTex = texture(textures.noise);
+
+  /** Patchy mist: slow-drifting banks, thicker along the hedge banks and in the wet ground. */
+  const mistPatch = Fn(([p]: [any]) => {
+    const q = p.xz.mul(0.0105).add(u.mistDrift);
+    const a = noiseTex.sample(q).r;
+    const b = noiseTex.sample(q.mul(3.7).add(vec2(0.41, 0.17)).sub(u.mistDrift.mul(1.6))).g;
+    const banks = smoothstep(0.32, 0.78, a.mul(0.7).add(b.mul(0.3)));
+    const muv = p.xz.div(u.mistHalf.mul(2)).add(0.5);
+    const inside = step(abs(muv.x.sub(0.5)), 0.5).mul(step(abs(muv.y.sub(0.5)), 0.5));
+    const w = mistMap.sample(muv).level(3.5);
+    const hedge = w.b.mul(1.6).add(w.a.mul(1.2)).mul(inside).mul(u.mistHedge);
+    return banks.mul(1.25).add(0.18).add(hedge);
+  });
+
+  /** Colour of the mist along rd: the haze, plus the key light it scatters (strongest looking toward it). */
+  const mistColor = Fn(([rd]: [any]) => {
+    const toward = pow(max(dot(rd, u.lightDir), 0), 6).mul(1.6).add(0.7);
+    return hazeColor(rd).mul(1.25).add(u.mistLight.mul(toward));
+  });
+
   const fogNode = Fn(() => {
     const v = positionWorld.sub(cameraPosition).toVar();
     const dist = length(v).toVar();
     const rd = v.div(max(dist, 1e-4)).toVar();
     const air = max(dist.sub(haze), 0);
-    const depth = u.fogDensity.mul(air).add(valleyDepth(cameraPosition, rd, dist).mul(smoothstep(20, 220, dist)));
-    const T = exp(vec3(0.9, 1.0, 1.16).mul(depth.mul(u.hazeScale)).negate()).toVar();
-    return vec4(output.rgb.mul(T).add(hazeColor(rd).mul(T.oneMinus())), output.a);
+    const Ta = exp(vec3(0.9, 1.0, 1.16).mul(u.fogDensity.mul(air).mul(u.hazeScale)).negate()).toVar();
+    const mist = valleyDepth(cameraPosition, rd, dist).mul(smoothstep(2, 38, dist)).mul(mistPatch(positionWorld));
+    const Tm = exp(mist.mul(u.hazeScale).negate()).toVar();
+    const col = output.rgb.mul(Ta).add(hazeColor(rd).mul(Ta.oneMinus())).toVar();
+    col.assign(mix(mistColor(rd), col, Tm));
+    return vec4(col, output.a);
   })();
 
-  const noiseTex = texture(textures.noise);
   const cloudDensity = Fn(([p]: [any]) => {
     const a = noiseTex.sample(p).r;
     const b = noiseTex.sample(p.mul(3.17).add(vec2(0.31, 0.77))).g;
@@ -247,6 +281,7 @@ export function createAtmosphere({ renderer, scene, textures, haze = 35 }: any) 
   }
 
   const dir = new THREE.Vector3();
+  const tmpColor = new THREE.Color();
   const v2 = new THREE.Vector2();
   function directionFrom(azimuth: number, elevationDeg: number, out: THREE.Vector3) {
     const el = (elevationDeg * Math.PI) / 180;
@@ -290,6 +325,10 @@ export function createAtmosphere({ renderer, scene, textures, haze = 35 }: any) 
     u.groundBounce.value.copy(p.hemiGround).multiplyScalar(0.8);
     u.bounce.value.copy(p.keyColor).multiplyScalar(p.keyIntensity * 0.036 * Math.min(1, Math.max(0, (p.keyElevation + 1) / 2)));
     u.groundFill.value = p.groundFill;
+    u.mistLight.value.copy(p.keyColor).multiplyScalar(p.keyIntensity * 0.05 * Math.min(1, Math.max(0, (p.keyElevation + 2) / 6)))
+      .add(tmpColor.copy(p.hemiSky).multiplyScalar(p.hemiIntensity * 0.018));
+    LOOK.boost.value = Math.max(0, Math.min(1, ((p.exposureBoost ?? 1) - 1) / 1.3));
+    LOOK.night.value = 1 - Math.max(0, Math.min(1, (p.sunElevation + 9) / 10));
   }
 
   // The sun line as a 0..1 node: 1 where the sun still reaches (above `sunline`), 0 in the far ridge's shade.
@@ -302,8 +341,15 @@ export function createAtmosphere({ renderer, scene, textures, haze = 35 }: any) 
     return smoothstep(u.sunlineSoft.negate(), u.sunlineSoft, p.y.sub(edge));
   })();
 
+  /** The world hands over its surface weights (b = hedge bank, a = wet) so the mist can find the hedges. */
+  function setMistMap(map: THREE.Texture | null, half: number) {
+    mistMap.value = map ?? blank;
+    u.mistHalf.value = half;
+  }
+
   return {
     uniforms: u,
+    setMistMap,
     sunlineAt,
     hazeColor,
     aerialAt,
@@ -319,6 +365,8 @@ export function createAtmosphere({ renderer, scene, textures, haze = 35 }: any) 
       envCooldown -= dt;
       u.cloudShift.value.x += dt * 0.00042;
       u.cloudShift.value.y += dt * 0.00017;
+      u.mistDrift.value.x += dt * 0.0011;
+      u.mistDrift.value.y += dt * 0.0004;
       // A coarse key of everything that changes the environment's look.
       const key = `${Math.round(p.sunElevation * 2)}|${Math.round(p.keyElevation)}|${Math.round(p.cloudAmount * 20)}|${Math.round(p.moonBrightness * 10)}`;
       if (force || (envCooldown <= 0 && key !== lastEnvKey)) {
