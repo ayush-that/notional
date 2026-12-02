@@ -137,7 +137,7 @@ export function stamp(k: Kit, d: AudioNode, t: number) {
 
 export function key(k: Kit, d: AudioNode, t: number) {
   const v = rand(0.8, 1.1);
-  noise(k, d, t, { dur: 0.004, gain: 0.09 * v, hp: 3500, type: 'bandpass', freq: rand(4000, 5200), q: 1 }); // type bar on the ribbon
+  noise(k, d, t, { dur: 0.004, gain: 0.07 * v, hp: 2500, type: 'bandpass', freq: rand(3200, 4200), q: 1 }); // type bar on the ribbon
   noise(k, d, t + 0.002, { dur: 0.03, gain: 0.08 * v, type: 'bandpass', freq: rand(800, 1050), q: 2.2 }); // the platen
   tone(k, d, t + 0.003, { f: rand(2700, 3300), dur: 0.05, gain: 0.006 * v }); // a little ring in the frame
   noise(k, d, t + rand(0.05, 0.07), { dur: 0.012, gain: 0.025 * v, type: 'bandpass', freq: 1800, q: 2 }); // the key returns
@@ -167,7 +167,7 @@ export function pencil(k: Kit, d: AudioNode, t: number, dur: number) {
   g.gain.linearRampToValueAtTime(0, t + dur + 0.04);
   g.connect(d);
   noise(k, g, t, { buf: 'pink', dur, gain: 0.07, type: 'bandpass', freq: 1500, q: 2.5, attack: 0.03, hold: true });
-  noise(k, g, t, { dur, gain: 0.025, type: 'bandpass', freq: 3800, q: 2, attack: 0.03, hold: true });
+  noise(k, g, t, { dur, gain: 0.015, type: 'bandpass', freq: 3200, q: 2, attack: 0.03, hold: true });
   tone(k, g, t, { f: [[0, 1100], [dur, 1240]], dur, gain: 0.004, attack: 0.05, hold: true, vib: [17, 40] });
 }
 

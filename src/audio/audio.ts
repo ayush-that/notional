@@ -297,13 +297,14 @@ export class AudioEngine {
     // Inflators: air rushing through a hose into rubber.
     for (let i = 0; i < 2; i++) {
       const s = spot();
-      const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 1500;
-      const bp = ctx.createBiquadFilter(); bp.type = 'peaking'; bp.frequency.value = 4200; bp.gain.value = 6; bp.Q.value = 0.8;
-      const g = ctx.createGain(); g.gain.value = 0.55;
-      this.loopSrc(this.kit.white).connect(hp).connect(bp).connect(g).connect(s.input);
-      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 450;
+      const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 900;
+      const bp = ctx.createBiquadFilter(); bp.type = 'peaking'; bp.frequency.value = 2800; bp.gain.value = 5; bp.Q.value = 0.9;
+      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 5200; lp.Q.value = 0.5;
+      const g = ctx.createGain(); g.gain.value = 0.7;
+      this.loopSrc(this.kit.pink).connect(hp).connect(bp).connect(lp).connect(g).connect(s.input);
+      const lp2 = ctx.createBiquadFilter(); lp2.type = 'lowpass'; lp2.frequency.value = 450;
       const g2 = ctx.createGain(); g2.gain.value = 0.6;
-      this.loopSrc(this.kit.pink).connect(lp).connect(g2).connect(s.input);
+      this.loopSrc(this.kit.brown).connect(lp2).connect(g2).connect(s.input);
       this.hiss.push(s);
     }
     {
