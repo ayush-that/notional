@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "assets": [
+    { "id": "sherman_decoy", "type": "gltf", "url": "models/sherman_decoy.glb", "scale": 1, "credit": "Generated with ...", "license": "CC0" },
+    { "id": "ground_grass", "type": "texture", "url": "textures/ground_grass.jpg", "credit": "Generated with ...", "license": "CC0" }
+  ]
+}

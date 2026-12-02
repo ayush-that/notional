@@ -18,6 +18,7 @@ import { TOOLS } from './sim/tools';
 import { INTERPRETER } from './sim/interpreter.config';
 import { solveMission } from './sim/solver';
 import { Tutorial } from './sim/tutorial';
+import { Assets } from './core/assets';
 import { Input } from './core/input';
 import { Player } from './player';
 import { Crowd } from './entities/soldiers';
@@ -108,6 +109,8 @@ export class Game {
   paused = false;
   hud = true;
   lesson!: Tutorial;
+  /** Real models and textures listed in public/assets/manifest.json, if any. */
+  assets = new Assets();
   /** The player asked to see the first-night lesson again. */
   private replayLesson = false;
 
@@ -174,6 +177,7 @@ export class Game {
       if (this.phase === 'night' && this.player.mode === 'fp' && !this.input.locked) this.input.lock();
     });
 
+    await this.assets.load();
     const want = params.has('mission') ? Number(params.get('mission')) : this.nextMissionIndex();
     this.loadMission(want);
     this.enterTitle();

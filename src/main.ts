@@ -22,6 +22,7 @@ const hook = {
   ready: false,
   game,
   stats: () => game.stats(),
+  assets: () => ({ listed: game.assets.manifest.assets.map((a) => a.id), failed: game.assets.failed }),
   get bootMs() { return game.bootMs; },
 
   /** Jumps to a phase. `mission` loads that mission first. */
