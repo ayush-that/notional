@@ -81,6 +81,8 @@ function convert(src: THREE.MeshStandardMaterial, decoy: boolean): THREE.Materia
   m.opacity = src.opacity;
   m.alphaTest = src.alphaTest;
   m.alphaMap = src.alphaMap;
+  // Only the first UV set survives the bake, so every map reads that one.
+  for (const t of [m.map, m.normalMap, m.roughnessMap, m.metalnessMap, m.aoMap, m.emissiveMap, m.alphaMap]) if (t) t.channel = 0;
   m.side = src.side;
   m.depthWrite = src.depthWrite;
   if (!src.map && !src.roughnessMap) {
