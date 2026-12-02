@@ -316,12 +316,12 @@
     // From beside the tank, looking back up the cut: the machine comes on, laying its tracks behind it.
     const back = Math.atan2(d.x - target.x, d.z - target.z);
     const camAng = back + 0.75;
-    const pos = around(target, 12, camAng, 6.0);
+    const pos = around(target, 11, camAng, 2.3);
     let lx = null, lz = null;
     await shot('dozer', 4.4, (t, u) => {
       const tx = lerp(d.x, target.x, 0.42), tz = lerp(d.z, target.z, 0.42);
       lx = lx === null ? tx : lerp(lx, tx, 0.1); lz = lz === null ? tz : lerp(lz, tz, 0.1);
-      rec.cam = { pos: [pos[0] + Math.sin(camAng + 1.57) * u * 1.5, pos[1], pos[2] + Math.cos(camAng + 1.57) * u * 1.5], target: [lx, 0.2, lz], fov: 48 };
+      rec.cam = { pos: [pos[0] + Math.sin(camAng + 1.57) * u * 1.5, pos[1], pos[2] + Math.cos(camAng + 1.57) * u * 1.5], target: [lx, 0.9, lz], fov: 46 };
       caption1('Cut the tracks', t, 4.4);
     });
     g.timeScale = 1;
@@ -371,6 +371,8 @@
       watchbox.style.opacity = String(fade(t, 0.3, 0.8, 3.1, 3.6) * 0.97);
     });
     watchbox.replaceChildren();
+    // The poster: the first frames of the dawn shot, before the watch comes in.
+    rec.posterFrame = rec.starts.dawn + 3;
   });
 
   add('flight', async () => {
@@ -421,7 +423,7 @@
         const k = ease((t - zoomFrom - 0.4) / 1.3);
         const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
         scr.style.transformOrigin = `${cx}px ${cy}px`;
-        scr.style.transform = `translate(${(960 - cx) * k}px, ${(540 - cy) * k}px) scale(${lerp(1, 1.75, k)})`;
+        scr.style.transform = `translate(${(960 - cx) * k}px, ${(540 - cy) * k}px) scale(${lerp(1, 1.5, k)})`;
       }
     });
     if (scr) scr.style.transform = '';
@@ -442,7 +444,6 @@
       ta(t);
       b.style.opacity = String(ease((t - 2.0) / 0.7));
     });
-    rec.posterFrame = rec.starts.end + Math.round(4.0 * FPS);
   });
 
   // ------------------------------------------------------------------------------------------- running
