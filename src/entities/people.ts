@@ -22,6 +22,7 @@ const key = (name: string) => name.replace(/^mixamorig:?/, '').replace(/_\d+$/, 
 interface Rest { local: THREE.Quaternion; parent: THREE.Quaternion; parentInv: THREE.Quaternion }
 interface Template { scene: THREE.Object3D; rest: Map<BoneKey, Rest>; scale: number; hip: number }
 
+const CURL_AXIS = new THREE.Vector3(1, 0, 0);
 const HEIGHT: Record<SoldierKind, number> = { us: 1.8, german: 1.8, farmer: 1.74 };
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const url = (id: string) => `${import.meta.env.BASE_URL}assets/models/entities/${id}.glb`;
@@ -71,6 +72,11 @@ function prepare(scene: THREE.Object3D, height: number): Template {
     hang(`${side}ForeArm`, `${side}Hand`);
     hang(`${side}UpLeg`, `${side}Leg`);
     hang(`${side}Leg`, `${side}Foot`);
+  }
+  // Relaxed hands: every finger joint curled a little, the thumb less.
+  for (const [k, bone] of bones) {
+    const f = /Hand(Index|Middle|Ring|Pinky|Thumb)[123]$/.exec(k);
+    if (f) bone.rotateOnAxis(CURL_AXIS, f[1] === 'Thumb' ? 0.2 : 0.55);
   }
   scene.updateMatrixWorld(true);
   const rest = new Map<BoneKey, Rest>();

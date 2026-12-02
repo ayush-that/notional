@@ -325,6 +325,8 @@ export class Crowd {
           m.makeRotationY(s.yaw).setPosition(h.x, h.y - 0.13, h.z);
           put(14, m.premultiply(m2.copy(root).invert()), s.kind === 'farmer' ? 1 : 0.6);
         }
+        // A sitting man has put his rifle down.
+        if (s.pose === 'sit') continue;
         if (s.kind === 'us') put(15, m.makeRotationZ(0.42).setPosition(0.02, 0.42, -0.22));
         else if (s.kind === 'german') put(15, m.makeRotationZ(0.5).setPosition(-0.05, 0.42, -0.2));
         continue;
