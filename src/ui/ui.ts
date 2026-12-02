@@ -757,7 +757,12 @@ export class UI {
     const sup = (['campfire', 'latrine', 'laundry', 'fuel'] as const).filter((e) => result.support.required[e] > 0).map((e) => `${EVIDENCE_NAME[e][1]} ${result.support.present[e]}/${result.support.required[e]}`);
     if (sup.length) row('Bivouac evidence', sup.join(' · '));
     row('Listening posts', result.sound ? 'engine noise reported' : 'nothing heard');
-    row('Ground reports', result.vehicles.length && (result.notes.some((n) => n.includes('patrol')) ? 'patrol suspicious' : 'patrol found nothing') + (result.notes.some((n) => n.includes('farmer says the tanks are made of rubber')) ? ', farmer talks' : ''));
+    const said = (text: string) => result.notes.some((n) => n.includes(text));
+    const ground = [
+      mission.hazards.patrol && (said('patrol') ? 'patrol suspicious' : 'patrol found nothing'),
+      mission.hazards.farmer && (said('made of rubber') ? 'farmer talks' : said('many tanks') ? 'farmer believes it' : 'farmer saw nothing'),
+    ].filter(Boolean).join(', ');
+    row('Ground reports', ground || 'none');
     row('Deception achieved', `${Math.round(result.deception * 100)} %`, 'tot');
     add(paper, ledger);
     add(paper, el('div', 'rule'));
