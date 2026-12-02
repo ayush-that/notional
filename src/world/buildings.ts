@@ -4,7 +4,11 @@
 // Vertex colours carry the material; the `aMat` attribute selects a procedural pattern in the shader
 // (0 stone wall, 1 slate roof, 2 timber, 3 window glass, 4 lit window, 5 metal).
 import * as THREE from 'three/webgpu';
-import { attribute, positionWorld, fract, floor, hash, mix, smoothstep, float, vec3, vertexColor, select, max } from 'three/tsl';
+import {
+  attribute, positionWorld, fract, floor, hash, mix, smoothstep, float, vec3, vec2, vertexColor, select, max, abs, pow, normalWorld,
+  texture, normalize, transformNormalToView, positionView,
+} from 'three/tsl';
+import { surface, type Surface } from '../render/assets';
 import { lin, Rng } from '../lib/core.js';
 import { Layout, pointAt, polylineLength, dist2 } from './layout';
 
@@ -595,11 +599,42 @@ export function createStructureMaterial(atmosphere: any) {
   // Timber: boards running up the wall.
   const boards = smoothstep(0.0, 0.08, fract(along.mul(4.5)));
   const woodDetail = mix(float(0.72), float(1), boards).mul(hash(floor(along.mul(4.5))).mul(0.25).add(0.85));
-  const detail = select(isWall, wallDetail, select(isRoof, roofDetail, select(isWood, woodDetail, float(1))));
+  // Real stone and slate (assets/manifest.json), projected from three sides so no UVs are needed. Each is
+  // divided by its own average colour, so the vertex colours still set each building's tone.
+  const stoneSet = surface('stone'), slateSet = surface('roof');
+  const nw = normalWorld;
+  const tw4 = pow(abs(nw), vec3(4));
+  const tw = tw4.div(tw4.x.add(tw4.y).add(tw4.z));
+  const nodes = new Map<THREE.Texture, any>();
+  const tri = (s: Surface, map: 'diff' | 'nor') => {
+    const q = p.div(s.tile);
+    const t = s[map];
+    if (!nodes.has(t)) nodes.set(t, texture(t));
+    const base = nodes.get(t);
+    const x = base.sample(vec2(q.z, q.y)), y = base.sample(vec2(q.x, q.z)), z = base.sample(vec2(q.x, q.y));
+    return { x, y, z, mixed: x.mul(tw.x).add(y.mul(tw.y)).add(z.mul(tw.z)) };
+  };
+  const meanOf = (s: Surface) => s.mean;
+  const near = smoothstep(260, 25, positionView.z.negate());
+  const stoneD = tri(stoneSet, 'diff').mixed.rgb.div(meanOf(stoneSet));
+  const slateD = tri(slateSet, 'diff').mixed.rgb.div(meanOf(slateSet));
+  const wallTex = mix(vec3(wallDetail), stoneD.mul(blockTone.mul(0.1).add(0.95)), near);
+  const roofTex = mix(vec3(roofDetail), slateD, near);
+  const detail = select(isWall, wallTex, select(isRoof, roofTex, select(isWood, vec3(woodDetail), vec3(1))));
 
   const base = vertexColor().rgb;
   m.colorNode = select(isLit, base.mul(0.25), base.mul(detail));
-  m.roughnessNode = select(isRoof, float(0.62), select(isGlass, float(0.12), select(isMetal, float(0.5), float(0.93))));
+  // Crevices and joints are darker and rougher: take cavity from the albedo's own shading.
+  const cavity = (d: any) => d.x.add(d.y).add(d.z).div(3).clamp(0.4, 1.4);
+  m.roughnessNode = select(isRoof, mix(float(0.62), float(0.78).sub(cavity(slateD).mul(0.14)), near), select(isGlass, float(0.12), select(isMetal, float(0.5), float(0.93))));
+  m.aoNode = select(isWall, mix(float(1), cavity(stoneD).mul(0.6).add(0.4).min(1), near), select(isRoof, mix(float(1), cavity(slateD).mul(0.5).add(0.5).min(1), near), float(1)));
+  const bump = (s: Surface) => {
+    const t = tri(s, 'nor');
+    const fx = t.x.xy.mul(2).sub(1), fy = t.y.xy.mul(2).sub(1), fz = t.z.xy.mul(2).sub(1);
+    return vec3(0, fx.y, fx.x).mul(tw.x).add(vec3(fy.x, 0, fy.y).mul(tw.y)).add(vec3(fz.x, fz.y, 0).mul(tw.z));
+  };
+  const perturb = select(isWall, bump(stoneSet), select(isRoof, bump(slateSet), vec3(0)));
+  m.normalNode = transformNormalToView(normalize(nw.add(perturb.mul(near).mul(0.85))));
   m.metalnessNode = select(isMetal, float(0.6), float(0));
   // Lit windows glow after dark; by day they are only pale glass.
   m.emissiveNode = select(isLit, base.mul(u.lamps.mul(2.2)), vec3(0));

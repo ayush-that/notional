@@ -3,37 +3,135 @@
     "rubber": {
       "source": "https://polyhaven.com/a/fabric_leather_02",
       "licence": "CC0",
-      "files": { "diff": "assets/entities/fabric_leather_02/diff.jpg", "nor": "assets/entities/fabric_leather_02/nor_gl.jpg", "arm": "assets/entities/fabric_leather_02/arm.jpg" },
+      "files": {
+        "diff": "assets/entities/fabric_leather_02/diff.jpg",
+        "nor": "assets/entities/fabric_leather_02/nor_gl.jpg",
+        "arm": "assets/entities/fabric_leather_02/arm.jpg"
+      },
       "use": "rubberised fabric skin of the inflatable decoys (fine creases, coating grain)",
       "fallback": "procedural skin in src/entities/decoys.ts (panel seams, mottle, noise creases)"
     },
     "canvas": {
       "source": "https://polyhaven.com/a/rough_linen",
       "licence": "CC0",
-      "files": { "diff": "assets/entities/rough_linen/diff.jpg", "nor": "assets/entities/rough_linen/nor_gl.jpg", "arm": "assets/entities/rough_linen/arm.jpg" },
+      "files": {
+        "diff": "assets/entities/rough_linen/diff.jpg",
+        "nor": "assets/entities/rough_linen/nor_gl.jpg",
+        "arm": "assets/entities/rough_linen/arm.jpg"
+      },
       "use": "canvas: truck tilt, stowage rolls, latrine screens, laundry",
       "fallback": "vertex colour with procedural tone noise"
     },
     "wool": {
       "source": "https://polyhaven.com/a/caban",
       "licence": "CC0",
-      "files": { "diff": "assets/entities/caban/diff.jpg", "nor": "assets/entities/caban/nor_gl.jpg", "arm": "assets/entities/caban/arm.jpg" },
+      "files": {
+        "diff": "assets/entities/caban/diff.jpg",
+        "nor": "assets/entities/caban/nor_gl.jpg",
+        "arm": "assets/entities/caban/arm.jpg"
+      },
       "use": "soldiers' wool field jackets and trousers",
       "fallback": "flat uniform tint with per-man shade variation"
     },
     "paint": {
       "source": "https://polyhaven.com/a/green_metal_rust",
       "licence": "CC0",
-      "files": { "diff": "assets/entities/green_metal_rust/diff.jpg", "nor": "assets/entities/green_metal_rust/nor_gl.jpg", "arm": "assets/entities/green_metal_rust/arm.jpg" },
+      "files": {
+        "diff": "assets/entities/green_metal_rust/diff.jpg",
+        "nor": "assets/entities/green_metal_rust/nor_gl.jpg",
+        "arm": "assets/entities/green_metal_rust/arm.jpg"
+      },
       "use": "worn olive drab paint on the real vehicles (bulldozer, sound truck), fuel drums",
       "fallback": "procedural wear and dust in createVehicleMaterial"
     },
     "wood": {
       "source": "https://polyhaven.com/a/weathered_planks",
       "licence": "CC0",
-      "files": { "diff": "assets/entities/weathered_planks/diff.jpg", "nor": "assets/entities/weathered_planks/nor_gl.jpg", "arm": "assets/entities/weathered_planks/arm.jpg" },
+      "files": {
+        "diff": "assets/entities/weathered_planks/diff.jpg",
+        "nor": "assets/entities/weathered_planks/nor_gl.jpg",
+        "arm": "assets/entities/weathered_planks/arm.jpg"
+      },
       "use": "rough boards and poles: latrine screen, laundry poles, campfire tripod",
       "fallback": "vertex colour with procedural tone noise"
+    }
+  },
+  "textures": {
+    "grass": {
+      "source": "polyhaven:leafy_grass",
+      "tile": 2.6,
+      "diff": "assets/tex/leafy_grass_diff_2k.jpg",
+      "nor": "assets/tex/leafy_grass_nor_2k.jpg",
+      "arm": "assets/tex/leafy_grass_arm_1k.jpg",
+      "fallback": "procedural"
+    },
+    "lane": {
+      "source": "polyhaven:muddy_tracks",
+      "tile": 3.2,
+      "diff": "assets/tex/muddy_tracks_diff_2k.jpg",
+      "nor": "assets/tex/muddy_tracks_nor_2k.jpg",
+      "arm": "assets/tex/muddy_tracks_arm_1k.jpg",
+      "fallback": "procedural"
+    },
+    "road": {
+      "source": "polyhaven:gravel_road",
+      "tile": 3.0,
+      "diff": "assets/tex/gravel_road_diff_2k.jpg",
+      "nor": "assets/tex/gravel_road_nor_2k.jpg",
+      "arm": "assets/tex/gravel_road_arm_1k.jpg",
+      "fallback": "procedural"
+    },
+    "bank": {
+      "source": "polyhaven:brown_mud_leaves_01",
+      "tile": 2.4,
+      "diff": "assets/tex/brown_mud_leaves_01_diff_2k.jpg",
+      "nor": "assets/tex/brown_mud_leaves_01_nor_2k.jpg",
+      "arm": "assets/tex/brown_mud_leaves_01_arm_1k.jpg",
+      "fallback": "procedural"
+    },
+    "street": {
+      "source": "polyhaven:cobblestone_floor_08",
+      "tile": 2.8,
+      "diff": "assets/tex/cobblestone_floor_08_diff_2k.jpg",
+      "nor": "assets/tex/cobblestone_floor_08_nor_2k.jpg",
+      "arm": "assets/tex/cobblestone_floor_08_arm_1k.jpg",
+      "fallback": "procedural"
+    },
+    "stone": {
+      "source": "polyhaven:rustic_stone_wall_02",
+      "tile": 2.2,
+      "diff": "assets/tex/rustic_stone_wall_02_diff_2k.jpg",
+      "nor": "assets/tex/rustic_stone_wall_02_nor_2k.jpg",
+      "arm": "assets/tex/rustic_stone_wall_02_arm_1k.jpg",
+      "fallback": "procedural"
+    },
+    "roof": {
+      "source": "polyhaven:roof_slates_02",
+      "tile": 2.0,
+      "diff": "assets/tex/roof_slates_02_diff_2k.jpg",
+      "nor": "assets/tex/roof_slates_02_nor_2k.jpg",
+      "arm": "assets/tex/roof_slates_02_arm_1k.jpg",
+      "fallback": "procedural"
+    },
+    "bark": {
+      "source": "polyhaven:bark_brown_02",
+      "tile": 1.0,
+      "diff": "assets/tex/bark_brown_02_diff_2k.jpg",
+      "nor": "assets/tex/bark_brown_02_nor_2k.jpg",
+      "arm": "assets/tex/bark_brown_02_arm_1k.jpg",
+      "fallback": "procedural"
+    }
+  },
+  "hdri": {
+    "night": {
+      "source": "polyhaven:rogland_clear_night",
+      "file": "assets/hdri/rogland_clear_night_1k.hdr",
+      "fallback": "procedural sky"
+    },
+    "dawn": {
+      "source": "polyhaven:kiara_1_dawn",
+      "file": "assets/hdri/kiara_1_dawn_1k.hdr",
+      "fallback": "procedural sky"
     }
   }
 }

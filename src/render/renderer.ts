@@ -10,6 +10,7 @@ import {
 } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { g } from '../lib/globals.js';
+import { LOOK } from './atmosphere';
 
 const PIXEL_BUDGET = 2560 * 1440;
 
@@ -19,7 +20,14 @@ export interface RendererInfo {
 }
 
 export async function createRenderer({ forceWebGL = false }: { forceWebGL?: boolean } = {}) {
-  const renderer = new THREE.WebGPURenderer({ antialias: false, powerPreference: 'high-performance', forceWebGL });
+  // Photo-scanned ground blends several texture sets on top of four shadow cascades; ask for the adapter's real
+  // sampler limit (most GPUs give 32 to 48) instead of the WebGPU default of 16.
+  const requiredLimits: Record<string, number> = {};
+  try {
+    const adapter = !forceWebGL && await (navigator as any).gpu?.requestAdapter({ powerPreference: 'high-performance' });
+    if (adapter) requiredLimits.maxSampledTexturesPerShaderStage = Math.min(48, adapter.limits.maxSampledTexturesPerShaderStage);
+  } catch { /* the defaults will do */ }
+  const renderer = new THREE.WebGPURenderer({ antialias: false, powerPreference: 'high-performance', forceWebGL, requiredLimits } as any);
   await renderer.init();
   const isWebGPU = (renderer.backend as any).isWebGPUBackend === true;
   const adapterInfo = (renderer.backend as any).device?.adapterInfo;
@@ -45,18 +53,35 @@ export function pixelRatioFor(width: number, height: number): number {
   return Math.max(1, Math.min(wanted, budget));
 }
 
-/** Keeps renderer and camera matched to the window. Returns the resize function. */
+/**
+ * Keeps renderer and camera matched to the window. The canvas is sized by CSS (100vw x 100vh) and only the
+ * drawing buffer follows the window, so a missed resize event (a tab opened in the background, a zoom change)
+ * can never leave the picture covering part of the screen. A cheap per-frame check catches those cases too.
+ * Returns the resize function.
+ */
 export function fitToWindow(renderer: any, camera: THREE.PerspectiveCamera, onResize?: () => void) {
+  const canvas = renderer.domElement as HTMLCanvasElement;
+  canvas.style.width = '100vw';
+  canvas.style.height = '100vh';
+  let last = '';
   const resize = () => {
-    renderer.setPixelRatio(pixelRatioFor(innerWidth, innerHeight));
-    renderer.setSize(innerWidth, innerHeight);
-    camera.aspect = innerWidth / innerHeight;
+    const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight);
+    const key = `${w}x${h}@${window.devicePixelRatio}`;
+    if (key === last) return;
+    last = key;
+    renderer.setPixelRatio(pixelRatioFor(w, h));
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
     camera.updateProjectionMatrix();
     onResize?.();
   };
   addEventListener('resize', resize);
+  document.addEventListener('visibilitychange', resize);
+  new ResizeObserver(resize).observe(document.documentElement);
+  const watch = () => { resize(); requestAnimationFrame(watch); };
+  requestAnimationFrame(watch);
   resize();
-  return resize;
+  return () => { last = ''; resize(); };
 }
 
 // Bloom at rest: only HDR values well above white bloom (the moon, fires, the sun core), and only a little.
@@ -140,6 +165,22 @@ export function createPost({ renderer, scene, camera, grade: gradeOptions = {} }
     c.assign(c.mul(mix(vec3(1), vec3(grade.gain), luminance(c).clamp(0, 1))).add(vec3(grade.lift).mul(shadows)));
     c.assign(c.sub(0.5).mul(grade.contrast).add(0.5));
     c.assign(mix(vec3(luminance(c)), c, grade.saturation));
+    // Night vision: the eye loses colour in the dark and sees blue-grey (the Purkinje shift). Only the dim
+    // tones go; firelight, lamps and the moon keep their colour.
+    const night = LOOK.night;
+    const lum = luminance(c).toVar();
+    const scotopic = vec3(0.62, 0.74, 1.0).mul(lum).mul(1.04);
+    const keepColour = smoothstep(0.18, 0.7, lum);
+    // The lifted planning view is still night: it keeps the moonlit cast instead of turning into day.
+    const shift = mix(float(1).sub(keepColour).mul(0.72), float(0.62), LOOK.boost);
+    c.assign(mix(c, scotopic, night.mul(shift)));
+    // A soft lens falloff and a fine, living grain, a little heavier in the dark.
+    const uv = screenCoordinate.div(screenSize);
+    const d = uv.sub(0.5).mul(vec2(screenSize.x.div(screenSize.y).mul(0.8), 1));
+    c.mulAssign(float(1).sub(dot(d, d).mul(mix(float(0.3), float(0.46), night))).clamp(0.5, 1));
+    const px = floor(screenCoordinate);
+    const n = hash(px.x.mul(1.37).add(px.y.mul(113.1)).add(fract(time.mul(7.13)).mul(9137.1))).sub(0.5);
+    c.addAssign(n.mul(mix(float(0.022), float(0.04), night)).mul(float(1).sub(lum.mul(0.7))));
     return vec4(c.max(0), mapped.a);
   })();
   const filmed = filmLook(graded, film, filmSeed);

@@ -1,7 +1,7 @@
 // Everything that stands on a mission's ground: the terrain, hedgerows, trees, buildings, water. Built from the
 // mission's layout, torn down and rebuilt when the mission changes.
 import * as THREE from 'three/webgpu';
-import { Layout } from './layout';
+import { Layout, HALF } from './layout';
 import { createTerrain } from './terrain';
 import { Foliage } from './foliage';
 import { GrassField } from './grass';
@@ -16,6 +16,7 @@ export class World {
   grass: GrassField;
   structures: THREE.Mesh;
   water: any = null;
+  private atmosphere: any;
   group = new THREE.Group();
   /** Lowest ground under the planning view, for fitting the wide shadow map. */
   bounds = { minY: 0, maxY: 0 };
@@ -41,6 +42,13 @@ export class World {
       this.group.add(this.water.mesh);
     }
     this.bounds = { minY: this.layout.minY, maxY: this.layout.maxY };
+    // Ground mist pools in the lowest few metres of this ground and clings to its hedge banks.
+    const relief = this.layout.maxY - this.layout.minY;
+    const u = atmosphere.uniforms;
+    u.valleyBase.value = this.layout.minY + Math.min(4.5, Math.max(1.5, relief * 0.15));
+    u.valleyFalloff.value = 1 / 2.8;
+    atmosphere.setMistMap(this.terrain.maps.weights, HALF);
+    this.atmosphere = atmosphere;
     scene.add(this.group);
   }
 
@@ -68,6 +76,7 @@ export class World {
   }
 
   dispose() {
+    this.atmosphere.setMistMap(null, HALF);
     this.group.removeFromParent();
     this.group.traverse((o: any) => {
       if (o.geometry) o.geometry.dispose();
