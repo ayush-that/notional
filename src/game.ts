@@ -24,6 +24,7 @@ import { Player } from './player';
 import { Crowd } from './entities/soldiers';
 import { prototypes } from './entities/decoys';
 import { createGhostMaterial } from './entities/props';
+import { setLod } from './entities/lod';
 import { Recon, type PhotoResult } from './photo/recon';
 import { interpret, type Interpretation } from './photo/interpreter';
 import { UI, compass } from './ui/ui';
@@ -788,9 +789,25 @@ export class Game {
       world.update();
     }
     this.atmosphere.update(dt, p);
+    this.updateLod();
     this.updateAudio(dt);
     this.updateOverlay();
     this.input.endFrame();
+  }
+
+  /** Full detail only near the camera. Everything farther off, and the whole field from the air, is drawn with the lighter meshes. */
+  private updateLod() {
+    const c = this.camera.position;
+    const air = this.phase === 'night' ? this.player.mode === 'top' : this.phase !== 'title' && this.phase !== 'dawn';
+    const near = (x: number, z: number, wasFar: boolean) => (air ? false : Math.hypot(x - c.x, z - c.z) < (wasFar ? 36 : 42));
+    for (const p of this.night.placed) {
+      const far = !near(p.x, p.z, !!p.far);
+      if (far !== !!p.far) { p.far = far; setLod(p.mesh, far); }
+    }
+    const d = this.night.dozer;
+    const far = !near(d.x, d.z, !!(d as any).far);
+    if (far !== !!(d as any).far) { (d as any).far = far; setLod(d.mesh, far); }
+    this.crowd.eye = { x: c.x, z: c.z, far: air };
   }
 
   private updateOverlay() {

@@ -9,6 +9,7 @@
 import * as THREE from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { makeLod } from './lod';
 import { Fn, positionGeometry, normalGeometry, userData, vec3, float, mix, hash, screenCoordinate, floor, mx_noise_float } from 'three/tsl';
 
 export type ModelId = 'sherman' | 'halftrack' | 'truck' | 'cub' | 'dozer' | 'campfire' | 'outhouse' | 'fueldrums' | 'pup_tent' | 'ammo_crates' | 'sandbags' | 'jerrycan';
@@ -23,11 +24,13 @@ const loads = new Map<ModelId, Promise<Model | null>>();
 export function loadModel(id: ModelId): Promise<Model | null> {
   let p = loads.get(id);
   if (!p) {
-    p = loader.loadAsync(`${import.meta.env.BASE_URL}assets/models/entities/${id}.glb`).then((gltf) => {
+    p = loader.loadAsync(`${import.meta.env.BASE_URL}assets/models/entities/${id}.glb`).then(async (gltf) => {
       // Bake every node's transform into its geometry so the shaders see the model in metres, nose at +Z.
       const parts: Part[] = [];
+      const meshes: any[] = [];
       gltf.scene.updateMatrixWorld(true);
-      gltf.scene.traverse((o: any) => {
+      gltf.scene.traverse((o: any) => { if (o.isMesh) meshes.push(o); });
+      for (const o of meshes) {
         if (!o.isMesh) return;
         const g = (o.geometry as THREE.BufferGeometry).clone();
         // Quantised attributes would clamp when transformed: widen them to floats first.
@@ -41,8 +44,10 @@ export function loadModel(id: ModelId): Promise<Model | null> {
         g.applyMatrix4(o.matrixWorld);
         for (const name of Object.keys(g.attributes)) if (/^(uv[1-9]|color_?\d|_)/.test(name)) g.deleteAttribute(name);
         g.computeBoundingSphere();
+        // A lighter index over the same vertices, for when the model is far off or seen from the air.
+        await makeLod(g);
         parts.push({ geometry: g, source: o.material });
-      });
+      }
       const box = new THREE.Box3().setFromObject(gltf.scene);
       return { parts, box, materials: new Map() };
     }).catch((error) => {

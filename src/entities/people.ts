@@ -4,6 +4,7 @@
 // If a model cannot be loaded the crowd keeps drawing its procedural mannequin for that kind.
 import * as THREE from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { makeLod, setLod } from './lod';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import type { SoldierKind } from './soldiers';
@@ -220,6 +221,13 @@ export function loadPeople() {
       }
     }
     if (farmer) templates.set('farmer', prepare(farmer, HEIGHT.farmer));
+    // Lighter versions of each figure, for the men seen across a field.
+    for (const t of templates.values()) {
+      if (!t) continue;
+      const meshes: THREE.Mesh[] = [];
+      t.scene.traverse((o: any) => { if (o.isMesh) meshes.push(o); });
+      for (const m of meshes) await makeLod(m.geometry, 0.2, 0.03);
+    }
   })();
   return loading;
 }
@@ -236,6 +244,7 @@ export class Person {
   readonly object = new THREE.Group();
   private bones = new Map<BoneKey, THREE.Bone>();
   private hand = new THREE.Vector3();
+  private far = false;
 
   constructor(readonly kind: SoldierKind, private template: Template) {
     const scene = SkeletonUtils.clone(template.scene);
@@ -286,6 +295,13 @@ export class Person {
     const flat = (t: number, k: number) => THREE.MathUtils.clamp(-(j.lean - t + k), -0.6, 0.6);
     this.turn('RightFoot', flat(j.thighL, j.kneeL));
     this.turn('LeftFoot', flat(j.thighR, j.kneeR));
+  }
+
+  /** Draws the lighter figure when he is far from the camera or the field is seen from the air. */
+  setFar(far: boolean) {
+    if (far === this.far) return;
+    this.far = far;
+    setLod(this.object, far);
   }
 
   /** World position of the lantern hand (the crowd's "R" side, the model's left), valid after `pose`. */

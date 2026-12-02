@@ -41,6 +41,8 @@ export interface Placed {
   warned: boolean;
   squad: number;
   mesh: THREE.Object3D;
+  /** True while the mesh is drawn with its lighter version (far from the camera, or seen from the air). */
+  far?: boolean;
   state: THREE.Vector2;
   net: THREE.Mesh | null;
   netState: THREE.Vector3;

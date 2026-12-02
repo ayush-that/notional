@@ -26,6 +26,8 @@ export interface SoldierState {
   lean: number;
   /** 0..1 how hard the man is working (faster, bigger motions). */
   effort: number;
+  /** True while he is drawn with the lighter figure. */
+  far?: boolean;
   /** Set false to hide a man who has left the field. */
   active: boolean;
   /** For 'sit': height of the seat above the ground (a driver's seat); 0 or unset sits on the ground. */
@@ -151,6 +153,8 @@ export class Crowd {
   private t = 0;
   /** Real figures by kind, reused frame to frame; kinds whose model has not loaded stay procedural. */
   private people = new Map<SoldierKind, Person[]>();
+  /** Where the camera is, so far figures can be drawn lighter. Set by the game each frame. */
+  eye: { x: number; z: number; far: boolean } | null = null;
 
   // Scratch objects, reused every frame.
   private root = new THREE.Matrix4();
@@ -320,6 +324,11 @@ export class Crowd {
         let person = pool[n];
         if (!person) { person = Person.create(s.kind)!; pool.push(person); this.group.add(person.object); }
         person.pose(s.x, y + hip + bob, s.z, s.yaw, { lean, roll, headPitch, spread, thighL, thighR, kneeL, kneeR, armL, armR, elbowL, elbowR });
+        if (this.eye) {
+          const d = this.eye.far ? 1e9 : Math.hypot(s.x - this.eye.x, s.z - this.eye.z);
+          person.setFar(s.far ? d > 24 : d > 28);
+          s.far = d > 24;
+        }
         if (s.kind !== 'us' && (s.pose === 'walk' || s.pose === 'idle')) {
           const h = person.handPosition();
           m.makeRotationY(s.yaw).setPosition(h.x, h.y - 0.13, h.z);
