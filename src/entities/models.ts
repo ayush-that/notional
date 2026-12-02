@@ -9,7 +9,7 @@
 import * as THREE from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { positionGeometry, normalGeometry, userData, vec3, float, mix, hash, screenCoordinate, floor, mx_noise_float } from 'three/tsl';
+import { Fn, positionGeometry, normalGeometry, userData, vec3, float, mix, hash, screenCoordinate, floor, mx_noise_float } from 'three/tsl';
 
 export type ModelId = 'sherman' | 'halftrack' | 'truck' | 'cub' | 'dozer' | 'campfire' | 'outhouse' | 'fueldrums';
 
@@ -98,14 +98,17 @@ function convert(src: THREE.MeshStandardMaterial, decoy: boolean): THREE.Materia
     const n = normalGeometry;
     const g = state.y.clamp(0, 1);
     const h = p.y.div(2.6).clamp(0, 1);
-    const q = p.toVar();
-    q.y.mulAssign(mix(float(0.9), float(1), fade));
-    q.y.mulAssign(float(1).sub(g.mul(float(0.1).add(h.mul(0.4)))));
-    q.y.subAssign(g.mul(h).mul(p.x).mul(0.07));
-    q.x.mulAssign(float(1).add(g.mul(h).mul(0.12)));
-    // Slack rubber creases.
-    q.addAssign(n.mul(mx_noise_float(p.mul(vec3(3.1, 4.2, 2.3))).mul(0.05).mul(g.mul(h).add(g.mul(0.2)))));
-    m.positionNode = q;
+    // The assignments need a stack, so the whole deformation is one function.
+    m.positionNode = Fn(() => {
+      const q = p.toVar();
+      q.y.mulAssign(mix(float(0.9), float(1), fade));
+      q.y.mulAssign(float(1).sub(g.mul(float(0.1).add(h.mul(0.4)))));
+      q.y.subAssign(g.mul(h).mul(p.x).mul(0.07));
+      q.x.mulAssign(float(1).add(g.mul(h).mul(0.12)));
+      // Slack rubber creases.
+      q.addAssign(n.mul(mx_noise_float(p.mul(vec3(3.1, 4.2, 2.3))).mul(0.05).mul(g.mul(h).add(g.mul(0.2)))));
+      return q;
+    })();
     m.maskNode = dither.lessThan(fade);
   }
   return m;
