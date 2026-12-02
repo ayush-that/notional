@@ -35,6 +35,14 @@ import { smoothstep, lerp, clamp, Rng } from './lib/core.js';
 export type Phase = 'title' | 'briefing' | 'night' | 'dawn' | 'analysis' | 'outcome' | 'debrief';
 
 const DAWN_SECONDS = 13;
+const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
+
+/** The dawn date as the Luftwaffe wrote it (day.month.year), from a subtitle such as "Night of 5/6 August 1944". */
+function printDate(subtitle: string): string {
+  const m = /(\d+)\/(\d+)\s+([A-Za-z]+)\s+(\d{4})/.exec(subtitle);
+  const month = m ? MONTHS.indexOf(m[3].toLowerCase()) + 1 : 0;
+  return m && month ? `${Number(m[2])}.${month}.${m[4].slice(2)}` : '';
+}
 const FAST = 10;
 
 interface Cine {
@@ -363,6 +371,7 @@ export class Game {
     c.shot = true;
     c.shotAt = c.t;
     if (this.ghost) this.ghost.visible = false;
+    this.recon.info = { frame: '18', time: clockText(this.mission.dawn).replace(':', '.'), date: printDate(this.mission.subtitle) };
     this.photo = this.recon.capture(this.camera, 1 + Math.floor(Math.random() * 1000));
     this.audio.shutter();
     this.ui.flash();

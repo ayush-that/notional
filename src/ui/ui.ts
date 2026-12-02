@@ -107,8 +107,8 @@ export class UI {
     this.pad = el('div', 'paper');
     this.pad.id = 'pad';
     const head = el('div', 'head');
-    this.padClock = el('span', '', '');
-    add(head, el('span', '', 'MESSAGES'), this.padClock);
+    this.padClock = el('div', '', '');
+    add(head, this.padClock);
     this.padList = el('div');
     add(this.pad, head, this.padList);
     this.prompt = el('div', 'paper');
@@ -125,7 +125,7 @@ export class UI {
     end.title = 'Stop work and wait for the plane (hold N)';
     end.addEventListener('click', () => { this.audio.click(); cb.onEndNight(); });
     add(orders, tracks, end);
-    add(boardPaper, el('div', 'title', 'TOOLS'), this.boardTools, orders);
+    add(boardPaper, this.boardTools, orders);
     const fold = el('div', 'fold');
     fold.title = 'Fold the clipboard away (C)';
     fold.addEventListener('click', () => this.board.classList.toggle('folded'));
@@ -215,7 +215,6 @@ export class UI {
     const s = this.screens.title;
     s.replaceChildren();
     const block = el('div', 'block');
-    add(block, el('div', 'unit', '23RD HEADQUARTERS SPECIAL TROOPS · NORMANDY AND BRITTANY · AUGUST 1944'));
     add(block, el('h1', '', 'NOTIONAL'));
     add(block, el('div', 'tag', 'One night to make a few hundred men look like an armoured division. Inflate the tanks, cut the tracks, light the fires. At dawn a German camera looks down, and a man with a grease pencil decides what he saw.'));
     const nav = el('nav');
@@ -397,6 +396,8 @@ export class UI {
     this.board.classList.remove('folded');
     this.hud.classList.add('on');
     this.aim.classList.add('on');
+    // The briefing borrows the watch for its side column; it goes back on the wrist for the night.
+    this.hud.append(this.watch.el);
     void mission;
   }
 
@@ -654,6 +655,7 @@ export class UI {
       pencil.draw(result.tells, result.tells.length);
       count.textContent = String(result.tells.length);
       await typeInto(est, result.estimate, (ch) => this.key(ch), 34);
+      this.audio.bell();
       if (token.aborted) return;
       fill.style.width = `${Math.round(result.confidence * 100)}%`;
       this.audio.stamp();
@@ -661,6 +663,7 @@ export class UI {
       pct.textContent = `${Math.round(result.confidence * 100)}%`;
       for (const n of result.notes) {
         if (token.aborted) return;
+        this.audio.carriage();
         add(notes, el('div', 'note', n));
         this.audio.key();
         await sleep(420);
@@ -682,7 +685,6 @@ export class UI {
     const caption = el('div', 'paper caption');
     caption.style.display = 'none';
     const believed = result.deception * 100 >= INTERPRETER.score.pass;
-    add(caption, el('div', 'small', 'THE GERMAN STAFF'));
     add(caption, el('h2', '', mission.enemy.unit));
     add(caption, el('div', 'verdict', believed ? 'holds its position against the phantom' : 'turns on the real threat'));
     add(caption, el('div', '', believed ? mission.enemy.resultGood : mission.enemy.resultBad));
