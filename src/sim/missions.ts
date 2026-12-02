@@ -129,7 +129,7 @@ export const MISSIONS: MissionDef[] = [
     day: 10,
     place: { name: 'Vire valley, Normandy', lat: 48.97, lon: -1.07 },
     start: H(22, 45),
-    dawn: H(31, 32),
+    dawn: H(31, 46),
     pace: 0.45,
     layout: {
       seed: 23,
@@ -197,8 +197,8 @@ export const MISSIONS: MissionDef[] = [
     subtitle: 'Night of 14/15 August 1944',
     day: 14,
     place: { name: 'Morbihan, Brittany', lat: 47.73, lon: -2.59 },
-    start: H(22, 30),
-    dawn: H(31, 20),
+    start: H(22, 45),
+    dawn: H(31, 59),
     pace: 0.42,
     layout: {
       seed: 37,
@@ -276,8 +276,8 @@ export const MISSIONS: MissionDef[] = [
     subtitle: 'Night of 18/19 August 1944',
     day: 18,
     place: { name: 'Mortain, Normandy', lat: 48.65, lon: -0.94 },
-    start: H(22, 15),
-    dawn: H(31, 12),
+    start: H(22, 30),
+    dawn: H(31, 56),
     pace: 0.4,
     layout: {
       seed: 41,
@@ -344,8 +344,8 @@ export const MISSIONS: MissionDef[] = [
     subtitle: 'Night of 22/23 August 1944',
     day: 22,
     place: { name: 'Avranches, Normandy', lat: 48.68, lon: -1.36 },
-    start: H(22, 0),
-    dawn: H(31, 0),
+    start: H(22, 30),
+    dawn: H(32, 3),
     pace: 0.38,
     layout: {
       seed: 53,
@@ -423,8 +423,8 @@ export const MISSIONS: MissionDef[] = [
     subtitle: 'Night of 27/28 August 1944',
     day: 27,
     place: { name: 'Côtes-d\'Armor, Brittany', lat: 48.45, lon: -2.05 },
-    start: H(21, 45),
-    dawn: H(30, 52),
+    start: H(22, 30),
+    dawn: H(32, 12),
     pace: 0.36,
     layout: {
       seed: 67,
@@ -476,7 +476,7 @@ export const MISSIONS: MissionDef[] = [
       notes: [
         'The moon sets soon after midnight. The wind is fresh and will have the nets off by dawn if you neglect them.',
         'A farmer crosses the fields at 02:10. The patrol comes down the road at 01:30 and again at 05:20.',
-        'The plane flies at 06:52. Every tell you leave tonight is a tell the division will carry into the surrender talks.',
+        'The plane flies at 08:12. Every tell you leave tonight is a tell the division will carry into the surrender talks.',
       ],
     },
     enemy: {

@@ -501,9 +501,14 @@ export class Layout {
       const level = spec.river.level ?? sum / pts.length - 1.4;
       this.river = { pts, half, level };
       this.bridges = (spec.bridges ?? []).map((b) => ({ ...b, level }));
-      this.band(pts, half + 60, (idx, d) => {
+      this.band(pts, half + 240, (idx, d) => {
         let h = this.heights[idx];
         h = lerp(h, level + 0.9, smoothstep(half + 55, half + 6, d) * 0.92);
+        // No field beside the river lies lower than the water: nothing floods but the bed.
+        if (d > half + 1.5) {
+          const floor = level + 0.55;
+          if (h < floor) h = lerp(h, floor, smoothstep(half + 1.5, half + 9, d));
+        }
         h = lerp(h, level - 2.6, smoothstep(half + 1.5, half - 6, d));
         this.heights[idx] = h;
         const wet = smoothstep(half + 3.5, half + 0.4, d);
