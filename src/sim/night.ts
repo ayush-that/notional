@@ -183,6 +183,8 @@ export class Night {
   lamps = 1;
   /** True while the night is being played (not on the title or the briefing). */
   live = false;
+  /** True until something has been put down or the clock has moved: the field is as the mission found it. */
+  fresh = true;
 
   private nextId = 1;
   private rng: Rng;
@@ -343,6 +345,7 @@ export class Night {
     const def = TOOLS[type];
     this.inventory[type] = this.left(type) - 1;
     const y = this.world.heightAt(x, z);
+    this.fresh = false;
     const p: Placed = {
       id: this.nextId++, type, kind: def.kind === 'action' ? 'prop' : def.kind, x, z, y, rot, radius: def.radius,
       status: def.kind === 'decoy' ? 'ordered' : 'up', inflate: def.kind === 'decoy' ? 0.04 : 1, pressure: 1,
@@ -571,6 +574,7 @@ export class Night {
    * @param minutes  game minutes that passed
    */
   update(dt: number, minutes: number) {
+    if (minutes > 0) this.fresh = false;
     this.minutes = this.clock.minutes - this.mission.start;
     this.updateWeather(dt, minutes);
     this.updateSquads(dt, minutes);

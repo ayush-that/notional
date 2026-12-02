@@ -298,7 +298,7 @@ export class Game {
 
   beginNight() {
     // Start from a clean field: the title and the briefing may have staged things on it.
-    this.loadMission(this.missionIndex);
+    if (!this.night.fresh) this.loadMission(this.missionIndex);
     this.phase = 'night';
     this.phaseTime = 0;
     this.night.live = true;

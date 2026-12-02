@@ -26,7 +26,7 @@ const hook = {
 
   /** Jumps to a phase. `mission` loads that mission first. */
   async phase(name: Phase, mission?: number) {
-    if (mission !== undefined) game.loadMission(mission);
+    if (mission !== undefined && mission !== game.missionIndex) game.loadMission(mission);
     switch (name) {
       case 'title': game.enterTitle(); break;
       case 'briefing': game.enterBriefing(); break;
