@@ -1,6 +1,13 @@
 /* NOTIONAL: the paper side of the game. Everything here is drawn as something that would have been on a
    desk in August 1944: a clipboard, a typed order, a field map, a wristwatch, a light table, a staff map. */
 
+@font-face { font-family: 'Courier Prime'; src: url('./fonts/courier-prime.woff2') format('woff2'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'Courier Prime'; src: url('./fonts/courier-prime-bold.woff2') format('woff2'); font-weight: 700; font-display: swap; }
+@font-face { font-family: 'Special Elite'; src: url('./fonts/special-elite.woff2') format('woff2'); font-display: swap; }
+@font-face { font-family: 'Caveat'; src: url('./fonts/caveat.woff2') format('woff2'); font-weight: 400 700; font-display: swap; }
+@font-face { font-family: 'Stardos Stencil'; src: url('./fonts/stardos-stencil.woff2') format('woff2'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'Stardos Stencil'; src: url('./fonts/stardos-stencil-bold.woff2') format('woff2'); font-weight: 700; font-display: swap; }
+
 :root {
   --paper: #d9ceb2;
   --paper-dark: #c6b892;
