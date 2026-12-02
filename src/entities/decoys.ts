@@ -359,7 +359,7 @@ export function createDecoyMaterial() {
     // The heap: the skin lies spread out, folded over itself, a hand's depth of rubber.
     const ridge = float(1).sub(abs(heapN)).pow(3);
     const heapY = ridge.mul(0.26).add(0.035).add(h.mul(0.07));
-    const heap = vec3(p.x.mul(0.78).add(heapF.x.mul(0.3)), heapY, p.z.mul(0.9).add(heapF.z.mul(0.3)));
+    const heap = vec3(p.x.mul(0.78).add(heapF.x.mul(0.3)), heapY, p.z.mul(mix(float(0.9), float(0.55), droopAmt.min(1))).add(heapF.z.mul(0.3)));
     const f = fill.mul(fill).mul(float(3).sub(fill.mul(2)));
     const q = mix(heap, p, f).toVar();
     // Sagging: the top comes down most and lists to one side, the middle bulges, the barrel hangs.
