@@ -312,7 +312,7 @@ export const MISSIONS: MissionDef[] = [
       battalions: 1, mechCompanies: 0, truckCompanies: 1, batteries: 2, flights: 1,
     },
     inventory: { sherman: 12, truck: 10, howitzer: 10, cub: 3, net: 18, soundtruck: 2, campfire: 12, latrine: 5, laundry: 3, fuel: 6, dozer: 1 },
-    tools: ['sherman', 'halftrack', 'truck', 'howitzer', 'cub', 'soundtruck', 'net', 'campfire', 'latrine', 'laundry', 'fuel'],
+    tools: ['sherman', 'truck', 'howitzer', 'cub', 'soundtruck', 'net', 'campfire', 'latrine', 'laundry', 'fuel'],
     unlocks: [],
     hazards: { cooling: 1.0, wind: 1.6 },
     briefing: {
@@ -387,7 +387,7 @@ export const MISSIONS: MissionDef[] = [
       battalions: 2, mechCompanies: 1, truckCompanies: 1, batteries: 1, flights: 0,
     },
     inventory: { sherman: 22, truck: 17, halftrack: 8, howitzer: 5, net: 12, soundtruck: 2, campfire: 18, latrine: 8, laundry: 4, fuel: 8, dozer: 1 },
-    tools: ['sherman', 'halftrack', 'truck', 'howitzer', 'cub', 'soundtruck', 'net', 'campfire', 'latrine', 'laundry', 'fuel'],
+    tools: ['sherman', 'halftrack', 'truck', 'howitzer', 'soundtruck', 'net', 'campfire', 'latrine', 'laundry', 'fuel'],
     unlocks: [],
     hazards: {
       cooling: 1.7,
