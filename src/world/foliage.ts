@@ -277,7 +277,14 @@ export class Foliage {
         this.group.add(mesh);
         return mesh;
       });
-      b.leaves.removeFromParent();
+      if (bush && tier === '1') {
+        // Thinned cards at a distance, round a dense crown so the hedge still reads as a dark wall from the air.
+        b.leaves.geometry = this.proto(species, Number(variant), 2, true, this.layout.spec.seed).leaves;
+        b.leaves.material = this.materials.get(species)!.solid;
+        meshes.push(b.leaves);
+      } else {
+        b.leaves.removeFromParent();
+      }
       b.parts = meshes;
     }
     this.lastFocus = { x: 1e9, z: 1e9 };
@@ -334,7 +341,7 @@ export class Foliage {
   /** Detach the shared real-model parts so disposing the world leaves their geometry and materials alone. */
   releaseModels() {
     for (const b of this.buckets.values()) {
-      for (const m of b.parts ?? []) { m.removeFromParent(); m.dispose(); }
+      for (const m of b.parts ?? []) if (m !== b.leaves) { m.removeFromParent(); m.dispose(); }
       b.parts = null;
     }
   }

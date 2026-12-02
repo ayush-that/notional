@@ -76,10 +76,11 @@ export class World {
       const key = pickBuilding(L, bd, i);
       const proto = key && protos.get(key);
       if (!proto) return;
-      // Real proportions, but never much beyond the pad the layout flattened for it.
-      const scale = Math.min(1, (bd.w * 1.45) / proto.size.x, (bd.d * 1.6) / proto.size.z);
+      // Real proportions, but inside the margin where nothing may be put down beside the building.
+      const scale = Math.min(1, (bd.w + 4) / proto.size.x, (bd.d + 4) / proto.size.z);
       placements.push({ key: key!, x: bd.x, y: bd.y - 0.3, z: bd.z, rot: bd.rot, scale });
       skip.add(i);
+      if (!TOWN_HOUSES.includes(key!)) farmyard(L, bd, i, placements);
     });
     const bridge = protos.get('bridge');
     if (L.river && bridge) {
@@ -88,8 +89,8 @@ export class World {
         placements.push({ key: 'bridge', x: br.x, y: L.river.level + 1.4 - bridge.topCentre * scale, z: br.z, rot: br.rot - Math.PI / 2, scale });
       }
     }
-    const wagons = protos.has('wagon') && protos.has('flatwagon');
-    if (wagons) for (const w of wagonSlots(L)) placements.push({ key: w.kind === 'box' ? 'wagon' : 'flatwagon', x: w.x, y: w.y + 0.2, z: w.z, rot: w.rot });
+    const wagons = protos.has('wagon');
+    if (wagons) for (const w of wagonSlots(L)) placements.push({ key: 'wagon', x: w.x, y: w.y + 0.2, z: w.z, rot: w.rot });
     if (!placements.length) return;
     this.structures.removeFromParent();
     this.structures.geometry.dispose();
@@ -159,6 +160,26 @@ const SINGLE: Record<string, string[]> = {
   shed: ['station'],
   watertower: ['watertower'],
 };
+
+/**
+ * A haystack and a cart by each barn, a well by the first farmhouse: tucked against the walls, in the margin
+ * where nothing may be put down anyway, and only where the ground is free.
+ */
+function farmyard(L: Layout, bd: Layout['buildings'][number], i: number, out: Placement[]) {
+  const c = Math.cos(bd.rot), s = Math.sin(bd.rot);
+  const put = (key: string, u: number, v: number, turn: number) => {
+    const x = bd.x + u * c + v * s, z = bd.z - u * s + v * c;
+    const road = L.distanceToRoad(x, z);
+    if (L.isWater(x, z) || (road.road && road.d < road.road.half + 2.5) || !L.inside(x, z)) return;
+    out.push({ key, x, y: L.heightAt(x, z) - 0.15, z, rot: bd.rot + turn });
+  };
+  if (bd.type === 'barn' || bd.type === 'stable') {
+    put('haystack', -bd.w / 2 - 2.2, bd.d / 2 - 1.5, 0);
+    put('cart', bd.w / 2 + 1.4, 0.5, Math.PI / 2 + 0.25);
+  } else if ((bd.type === 'longhouse' || bd.type === 'house') && i % 3 === 0) {
+    put('well', bd.w / 2 + 1.6, -bd.d / 2 + 0.5, 0);
+  }
+}
 
 /** Which real model stands for a building, or null to keep the procedural one. */
 function pickBuilding(L: Layout, bd: Layout['buildings'][number], i: number): string | null {

@@ -38,8 +38,10 @@ export const MODELS: Record<string, ModelDef> = {
   station: { file: 'station.glb', h: 10 },
   watertower: { file: 'watertower.glb', h: 14 },
   bridge: { file: 'bridge.glb', len: 40 },
-  wagon: { file: 'wagon.glb', len: 8.2, fix: [-Math.PI / 2, 0, 0] },
-  flatwagon: { file: 'flatwagon.glb', len: 9, fix: [-Math.PI / 2, 0, 0] },
+  wagon: { file: 'wagon.glb', len: 8.2 },
+  haystack: { file: 'haystack.glb', h: 3.2 },
+  cart: { file: 'cart.glb', len: 4.2 },
+  well: { file: 'well.glb', h: 2.8 },
 };
 
 export interface Proto {
@@ -66,6 +68,16 @@ function floatGeometry(src: THREE.BufferGeometry) {
   return g;
 }
 
+/** Plain standard material from whatever the loader made (spec/gloss conversions arrive as costly physical ones). */
+function toStandard(src: any): THREE.MeshStandardMaterial {
+  if (src.type === 'MeshStandardMaterial') return src;
+  const m = new THREE.MeshStandardMaterial();
+  for (const k of ['name', 'map', 'normalMap', 'normalScale', 'aoMap', 'aoMapIntensity', 'roughnessMap', 'roughness', 'metalnessMap', 'metalness', 'emissive', 'emissiveMap', 'alphaTest', 'transparent', 'side', 'color', 'vertexColors']) {
+    if (src[k] !== undefined) (m as any)[k] = src[k]?.clone && !src[k].isTexture ? src[k].clone() : src[k];
+  }
+  return m;
+}
+
 function normalise(def: ModelDef, root: THREE.Object3D): Proto {
   if (def.fix) root.rotation.set(...def.fix);
   root.updateMatrixWorld(true);
@@ -73,7 +85,8 @@ function normalise(def: ModelDef, root: THREE.Object3D): Proto {
   root.traverse((o: any) => {
     if (!o.isMesh) return;
     const geometry = floatGeometry(o.geometry).applyMatrix4(o.matrixWorld);
-    for (const material of Array.isArray(o.material) ? o.material : [o.material]) {
+    for (const loaded of Array.isArray(o.material) ? o.material : [o.material]) {
+      const material = toStandard(loaded);
       // Whole buildings exported as alpha-blended would sort badly and drop their shadows: cut them out instead.
       if (material.transparent || material.alphaTest > 0) {
         material.transparent = false;
@@ -161,13 +174,13 @@ export function instanceModels(protos: Map<string, Proto>, placements: Placement
 // ------------------------------------------------------------------ vegetation and farm props
 export interface FoliageProto { parts: { geometry: THREE.BufferGeometry; material: THREE.Material }[] }
 
-const FOLIAGE: Record<string, { file: string; fit: 'height' | 'box' }> = {
+const FOLIAGE: Record<string, { file: string; fit: 'height' | 'box'; tint?: number }> = {
   oak_a: { file: 'oak_a.glb', fit: 'height' },
   oak_a_far: { file: 'oak_a_lod1.glb', fit: 'height' },
   oak_b: { file: 'oak_b.glb', fit: 'height' },
   oak_b_far: { file: 'oak_b_lod1.glb', fit: 'height' },
-  poplar: { file: 'poplar.glb', fit: 'height' },
-  poplar_far: { file: 'poplar_lod1.glb', fit: 'height' },
+  poplar: { file: 'poplar.glb', fit: 'height', tint: 0.62 },
+  poplar_far: { file: 'poplar_lod1.glb', fit: 'height', tint: 0.62 },
   bush_a: { file: 'hedge_bush_a.glb', fit: 'box' },
   bush_b: { file: 'hedge_bush_b.glb', fit: 'box' },
 };
@@ -207,11 +220,11 @@ function thinCards(src: THREE.BufferGeometry, keep: number, grow: number) {
   return r;
 }
 
-function normaliseFoliage(fit: 'height' | 'box', root: THREE.Object3D): FoliageProto {
+function normaliseFoliage(fit: 'height' | 'box', root: THREE.Object3D, tint = 0.82): FoliageProto {
   root.updateMatrixWorld(true);
   const parts: FoliageProto['parts'] = [];
   root.traverse((o: any) => {
-    if (o.isMesh) parts.push({ geometry: floatGeometry(o.geometry).applyMatrix4(o.matrixWorld), material: o.material });
+    if (o.isMesh) parts.push({ geometry: floatGeometry(o.geometry).applyMatrix4(o.matrixWorld), material: toStandard(o.material) });
   });
   const box = new THREE.Box3();
   for (const p of parts) { p.geometry.computeBoundingBox(); box.union(p.geometry.boundingBox!); }
@@ -230,6 +243,11 @@ function normaliseFoliage(fit: 'height' | 'box', root: THREE.Object3D): FoliageP
     p.geometry.computeBoundingSphere();
     const mat = p.material as THREE.MeshStandardMaterial;
     if (mat.alphaTest > 0 || mat.transparent) { mat.transparent = false; mat.alphaTest = 0.5; mat.side = THREE.DoubleSide; }
+    // Leaves and bark are matte; converted spec/gloss sets came in shiny and pale under the moon.
+    mat.metalness = 0;
+    mat.metalnessMap = null;
+    mat.roughness = 1;
+    mat.color.multiplyScalar(tint);
   }
   return { parts };
 }
@@ -244,7 +262,7 @@ export function loadFoliageModels(): Promise<Map<string, FoliageProto>> {
   foliagePending = Promise.all(Object.entries(FOLIAGE).map(([key, def]) =>
     loader.loadAsync(`${base}assets/models/world/${def.file}`)
       .then((gltf) => {
-        const proto = normaliseFoliage(def.fit, gltf.scene);
+        const proto = normaliseFoliage(def.fit, gltf.scene, def.tint);
         if (def.fit === 'box') {
           // A bocage hedge is denser than any garden bush: fill each one with a second, turned copy of its leaves.
           for (const p of proto.parts) {
@@ -256,7 +274,7 @@ export function loadFoliageModels(): Promise<Map<string, FoliageProto>> {
         out.set(key, proto);
         if (def.fit === 'box') {
           // Far hedges: thinned leaf cards only, the branches inside are never seen from there.
-          out.set(`${key}_far`, { parts: proto.parts.filter((p) => (p.material as any).alphaTest > 0).map((p) => ({ geometry: thinCards(p.geometry, 0.35, 1.4), material: p.material })) });
+          out.set(`${key}_far`, { parts: proto.parts.filter((p) => (p.material as any).alphaTest > 0).map((p) => ({ geometry: thinCards(p.geometry, 0.25, 1.55), material: p.material })) });
         }
       })
       .catch((e) => console.warn(`[models] ${def.file} failed, keeping the procedural plant`, e)),
