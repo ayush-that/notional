@@ -4,6 +4,12 @@ One night to make a few hundred men look like an armoured division. A Second Wor
 
 You command a deception unit in Normandy and Brittany, August 1944. Each mission gives you one night to stage a phantom force with inflatable tanks, cut tracks to every vehicle with a bulldozer, and leave the evidence a real unit leaves behind. At dawn a German reconnaissance plane photographs the field, and a photo interpreter circles every reason to doubt what he sees.
 
+**Play it free in your browser: https://notional.shydev.workers.dev**
+
+[![Watch the trailer](video/poster.jpg)](video/notional-trailer-1080p.mp4)
+
+[Watch the trailer](video/notional-trailer-1080p.mp4) (57 s, 1080p) · [square cut](video/notional-trailer-square.mp4)
+
 ![The crossroads at Saint-Lô, 00:32](screenshots/03-night-first-person.jpg)
 
 ## Run it
